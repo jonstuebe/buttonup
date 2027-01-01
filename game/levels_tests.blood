@@ -1,0 +1,310 @@
+namespace count
+
+/// Puts values on a level's board from its top left, as tiles the player placed.
+priv fn grow(mut t: Table, values: [u64]) {
+    for i in 0..values.len() { if values[i] > 0 { t.cells[i] = Tile { value: values[i], id: 50 + i } } }
+}
+
+test "a save from before Challenge keeps its score, best and board" {
+    // Written by the game as it was before levels, with a best of 23,280.
+    let old = r#"{"table":{"seed":1055226118,"next_id":64,"cells":[{"value":1,"id":34},{"value":1,"id":52},{"value":2,"id":61},{"value":8,"id":54},{"value":4,"id":55},{"value":0,"id":0},{"value":2,"id":41},{"value":1,"id":38},{"value":1,"id":62},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":1,"id":46},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0}],"tray":[{"value":6,"id":63},{"value":1,"id":58},{"value":2,"id":59}],"score":510,"clears":17,"longest":3,"via":36,"used":[0,0,0],"bag":[3,4,5,3,7]},"past":[{"seed":581807432,"next_id":62,"cells":[{"value":1,"id":34},{"value":1,"id":52},{"value":0,"id":0},{"value":8,"id":54},{"value":4,"id":55},{"value":3,"id":50},{"value":2,"id":41},{"value":1,"id":38},{"value":0,"id":0},{"value":0,"id":0},{"value":5,"id":60},{"value":4,"id":47},{"value":1,"id":46},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0}],"tray":[{"value":2,"id":61},{"value":1,"id":58},{"value":2,"id":59}],"score":480,"clears":16,"longest":3,"via":36,"used":[0,0,0],"bag":[3,4,5,6,1,3,7]},{"seed":581807432,"next_id":62,"cells":[{"value":1,"id":34},{"value":1,"id":52},{"value":0,"id":0},{"value":8,"id":54},{"value":4,"id":55},{"value":0,"id":0},{"value":2,"id":41},{"value":1,"id":38},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":1,"id":46},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0}],"tray":[{"value":2,"id":61},{"value":1,"id":58},{"value":2,"id":59}],"score":510,"clears":17,"longest":3,"via":36,"used":[0,0,0],"bag":[3,4,5,6,1,3,7]},{"seed":2087643105,"next_id":63,"cells":[{"value":1,"id":34},{"value":1,"id":52},{"value":2,"id":61},{"value":8,"id":54},{"value":4,"id":55},{"value":0,"id":0},{"value":2,"id":41},{"value":1,"id":38},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":1,"id":46},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0},{"value":0,"id":0}],"tray":[{"value":1,"id":62},{"value":1,"id":58},{"value":2,"id":59}],"score":510,"clears":17,"longest":3,"via":36,"used":[0,0,0],"bag":[3,4,5,6,3,7]}],"undos":3,"best":23280}"#
+    assert !old.contains("\"level\"")
+    let g = Game.resume(9, old)
+    assert g.best == 23280
+    assert g.table.score > 0
+    assert g.table.next_id == 64
+    assert g.table.cells[0] == Tile { value: 1, id: 34 }
+    assert g.table.level == 0
+    assert g.past.len() == UNDOS
+    assert g.undo()
+    assert Game.resume(9, std.json.encode(g)) == g
+}
+
+test "every level can be set out, saved and resumed" {
+    for n in 1..=LEVELS {
+        let g = Game.level(n)
+        let l = level(n)
+        assert g.look().level == n
+        assert g.table.tray.len() == l.tray
+        assert !won(g.table)
+        // A starting button off a small board would count as cleared, and a cell left out would shift the rest.
+        assert done(g.table) == 0
+        assert l.board.len() == 0 || l.board.len() == CELLS + SIDE - 1
+        assert !over(g.table)
+        assert lit(g.table).is_empty()
+        assert l.three < l.two && l.two < l.buttons
+        let open: u64 = 0
+        for c in g.table.cells { if c.value == 0 { open += 1 } }
+        assert open + g.table.first > l.side * l.side / 2 && open <= l.side * l.side
+        let at = CELLS
+        for i in 0..CELLS { if at == CELLS && g.table.cells[i].value == 0 { at = i } }
+        assert g.place(0, at)
+        assert Game.resume(9, std.json.encode(g)) == g
+    }
+}
+
+test "a level deals the same every time, and levels differ" {
+    assert Game.level(3) == Game.level(3)
+    // These deal by the same rules, so only the order of the numbers can tell them apart.
+    let alike = [1u64, 2, 3, 16]
+    let trays = Set.new<str>()
+    let deals = Set.new<str>()
+    for n in alike {
+        let t = set_out(n)
+        let numbers: Vec<u64> = []
+        for tile in t.tray { numbers.push(tile.value) }
+        let _ = trays.insert(std.json.encode(numbers))
+        for at in 0..12 {
+            assert place(mut t, 0, at)
+            numbers.push(t.tray[0].value)
+        }
+        let _ = deals.insert(std.json.encode(numbers))
+    }
+    assert trays.len() > 1
+    assert deals.len() == alike.len()
+}
+
+test "nothing is placed on stone, and it can't be removed or switched" {
+    let t = set_out(9)
+    assert t.cells[7].value == STONE
+    let before = t.clone()
+    assert !place(mut t, 0, 7)
+    assert tap(mut t, 7) is .Nothing
+    assert !power(mut t, SNIP, 7, 0)
+    grow(mut t, [3])
+    assert !power(mut t, SWITCH, 0, 7)
+    assert !power(mut t, SWITCH, 7, 0)
+    assert t.used == before.used
+}
+
+test "a path next to stone ends at 9" {
+    let t = set_out(10)
+    grow(mut t, [0, 0, 7, 8, 9])
+    assert t.cells[5].value == STONE
+    assert lit(t)[0].cells == [2, 3, 4]
+}
+
+test "only paths long enough count for the goal" {
+    let t = set_out(2)
+    grow(mut t, [1, 2, 3, 4, 0, 0, 1, 2, 3, 4, 5])
+    t.via = 6
+    assert tap(mut t, 10) is .Cleared
+    assert done(t) == 1
+    assert tap(mut t, 0) is .Cleared
+    assert done(t) == 1
+    assert !won(t)
+    grow(mut t, [1, 2, 3, 4, 5, 6])
+    assert tap(mut t, 0) is .Cleared
+    assert won(t)
+}
+
+test "where paths need four, three don't light" {
+    let t = set_out(9)
+    grow(mut t, [1, 2, 3])
+    assert lit(t).is_empty()
+    assert tap(mut t, 0) is .Nothing
+    grow(mut t, [1, 2, 3, 4])
+    assert lit(t)[0].cells.len() == 4
+}
+
+test "the starting buttons are the goal where there's no length, however they go" {
+    let t = set_out(4)
+    let all = t.first
+    assert goal(t) == all && all > 3
+    assert done(t) == 0
+    assert place(mut t, 0, 1)
+    assert done(t) == 0
+    for i in 2..CELLS {
+        if done(t) == 0 && t.cells[i].value > 0 { assert power(mut t, SNIP, i, 0) }
+    }
+    assert done(t) == 1
+    for i in 0..CELLS { t.cells[i] = NO_TILE }
+    assert won(t)
+}
+
+test "the buttons run out, and then the level is lost unless a lit path reaches the goal" {
+    let t = set_out(1)
+    t.placed = level(1).buttons - 1
+    t.hits = 2
+    assert spare(t) == 1
+    assert !over(t)
+    assert place(mut t, 0, 35)
+    assert spare(t) == 0
+    assert over(t)
+    assert !place(mut t, 0, 34)
+    grow(mut t, [1, 2, 3])
+    assert !over(t)
+    assert tap(mut t, 0) is .Cleared
+    assert won(t) && !over(t)
+    let long = set_out(2)
+    long.placed = level(2).buttons
+    grow(mut long, [1, 2, 3, 4])
+    assert over(long)
+    grow(mut long, [1, 2, 3, 4, 5])
+    assert !over(long)
+}
+
+test "a power-up that could still help keeps a level going" {
+    let t = set_out(7)
+    assert !over(t)
+    t.placed = level(7).buttons
+    // Two buttons can't make a path of seven, wherever they go, but these seven can.
+    grow(mut t, [1, 2])
+    assert over(t)
+    grow(mut t, [2, 1, 3, 4, 5, 0, 0, 0, 0, 7, 6])
+    assert numbers(t) == 7 && !over(t)
+    t.used = [0, 0, 1]
+    assert over(t)
+    let tidy = set_out(4)
+    tidy.placed = level(4).buttons
+    assert !over(tidy)
+    tidy.used = [0, 1, 0]
+    assert over(tidy)
+}
+
+test "a level gives its own power-ups, and points earn no more" {
+    let t = set_out(3)
+    t.score = 50000
+    assert [left(t, FRESH), left(t, SNIP), left(t, SWITCH)] == level(3).kit
+    assert power(mut t, FRESH, 0, 0)
+    assert left(t, FRESH) == 0
+}
+
+test "fewer buttons earn more stars, and a won level takes no more moves" {
+    let t = set_out(1)
+    assert stars(t) == 0
+    t.hits = 3
+    let l = level(1)
+    let seen: Vec<u64> = []
+    for n in [l.three, l.three + 1, l.two, l.two + 1, l.buttons] {
+        t.placed = n
+        seen.push(stars(t))
+    }
+    assert seen == [3, 2, 2, 1, 1]
+    t.placed = 0
+    assert !place(mut t, 0, 0)
+}
+
+test "undo gives a placed button back to the level" {
+    let g = Game.level(1)
+    let before = spare(g.table)
+    assert g.place(0, 0)
+    assert spare(g.table) == before - 1
+    assert g.undo()
+    assert spare(g.table) == before
+}
+
+test "a level past the last is the last" { assert Game.level(99).table.level == LEVELS }
+
+test "picking the short branch of a fork doesn't lose a level the long one would win" {
+    let t = set_out(2)
+    t.hits = 1
+    t.placed = level(2).buttons
+    // A second 4 under the 3.
+    grow(mut t, [1, 2, 3, 4, 5, 0, 0, 0, 4])
+    assert !over(t)
+    assert tap(mut t, 8) is .Switched
+    assert lit(t)[0].cells == [0, 1, 2, 8]
+    assert !over(t)
+    assert tap(mut t, 4) is .Switched
+    assert tap(mut t, 4) is .Cleared
+    assert won(t)
+}
+
+test "a won level takes no taps and no power-ups" {
+    let t = set_out(10)
+    grow(mut t, [1, 2, 3, 5])
+    let going = t.clone()
+    t.hits = level(10).count
+    assert won(t)
+    let before = t.clone()
+    assert tap(mut t, 0) is .Nothing
+    for p in 0..POWERS { assert !power(mut t, p, 0, 3) }
+    assert t == before
+    // Only the win stops them.
+    for p in 0..POWERS {
+        let u = going.clone()
+        assert power(mut u, p, 0, 3)
+    }
+    assert tap(mut going, 0) is .Cleared
+}
+
+/// Level `n` with 1s in every open cell and no button placed.
+priv fn crowded(n: u64) -> Table {
+    let t = set_out(n)
+    for i in 0..CELLS { if t.cells[i].value == 0 { t.cells[i] = Tile { value: 1, id: 50 + i } } }
+    t
+}
+
+test "a full board loses a level with buttons left, unless a path or a power-up can make room" {
+    let t = crowded(1)
+    assert spare(t) > 0
+    assert over(t)
+    grow(mut t, [1, 2, 3])
+    assert !over(t)
+    let snip = crowded(5)
+    assert left(snip, SNIP) == 1 && left(snip, SWITCH) == 0
+    assert !over(snip)
+    snip.used = [0, 1, 0]
+    assert over(snip)
+    let switch = crowded(7)
+    assert left(switch, SWITCH) == 1 && left(switch, SNIP) == 0 && spare(switch) > 0
+    assert !over(switch)
+    switch.used = [0, 0, 1]
+    assert over(switch)
+}
+
+/// Whether a level's save with this table is turned down for a new Classic game.
+priv fn refused(t: Table) -> bool {
+    let g = Game { table: t.clone(), past: [], undos: UNDOS, best: 0 }
+    Game.resume(9, std.json.encode(g)) == Game.new(9, 0)
+}
+
+test "a level save that play couldn't have made starts a new game" {
+    let good = set_out(4)
+    good.score = 500
+    assert !refused(good)
+    for first in [0u64, good.first - 1, good.first + 1] {
+        let t = good.clone()
+        t.first = first
+        assert refused(t)
+    }
+    // The same starting button again, on the board and in the tray, and one whose id is on an empty cell.
+    let twice = good.clone()
+    twice.cells[1] = twice.cells[0]
+    assert refused(twice)
+    let held = good.clone()
+    held.tray[0].id = 1
+    assert refused(held)
+    let ghost = good.clone()
+    ghost.cells[0].value = 0
+    assert refused(ghost)
+    let ahead = good.clone()
+    ahead.cells[1] = Tile { value: 1, id: ahead.next_id }
+    assert refused(ahead)
+    let walled = good.clone()
+    walled.cells[1] = Tile { value: STONE, id: 0 }
+    assert refused(walled)
+    let open = set_out(9)
+    assert !refused(open)
+    open.cells[7] = NO_TILE
+    assert refused(open)
+    let many = set_out(2)
+    many.hits = level(2).count + 1
+    assert refused(many)
+    let huge = good.clone()
+    huge.next_id = std.u64.MAX
+    assert refused(huge)
+}
+
+test "a save can't undo from one level into another" {
+    let g = Game.level(2)
+    g.past = [set_out(3)]
+    assert Game.resume(9, std.json.encode(g)) == Game.new(9, 0)
+}
+
+test "more starting buttons than there were count as none done" {
+    let t = set_out(4)
+    for i in 0..CELLS { t.cells[i] = Tile { value: 1, id: 1 } }
+    assert done(t) == 0
+}

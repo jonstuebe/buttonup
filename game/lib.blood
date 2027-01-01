@@ -14,6 +14,11 @@ pub struct Session {
     std.hot.with_box_mut<Session, ()>(h) { mut s: Session => s.game.restart(seed.to_u64()) }
 }
 
+/// Starts level `n` of Challenge, from 1.
+@export("count_level") pub fn count_level(h: u64, n: u32) {
+    std.hot.with_box_mut<Session, ()>(h) { mut s: Session => s.game = Game.level(n.to_u64()) }
+}
+
 /// 1 if the tile was placed.
 @export("count_place") pub fn count_place(h: u64, slot: u32, at: u32) -> u32 {
     std.hot.with_box_mut<Session, u32>(h) { mut s: Session =>

@@ -1,16 +1,18 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Button Up</title>
-<meta name="claude:search" content="A cozy number puzzle game. Place numbered buttons so neighbors count up in order, like 3-4-5-6; links join them, and a path of three or more lights up to clear with a tap. Settings switch between five themes: button mushrooms in a forest, a knitted cardigan, candy dots, a 1970s push-button machine and pin badges on denim. Similar in spirit to number tile, merge, sorting and casual grid games.">
+<meta name="claude:search" content="A cozy number puzzle game. Place numbered buttons so neighbors count up in order, like 3-4-5-6; links join them, and a path of three or more lights up to clear with a tap. Set in a forest of button mushrooms. Classic goes on for as long as you can; Challenge is a trail of levels with a goal each. Similar in spirit to number tile, merge, sorting and casual grid games.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#16443f">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@700&family=Baloo+2:wght@600;700&family=Bowlby+One&family=Caprasimo&family=Chango&family=Lexend:wght@400;600&family=Righteous&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Caprasimo&family=Lexend:wght@400;600&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{margin:0;color:#241a33;color-scheme:light;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:3px solid currentColor;outline-offset:3px}
+/* These only take focus from the page, when the screen changes. */
+[tabindex="-1"]:focus{outline:0}
 [hidden]{display:none!important}
 .world{position:relative;isolation:isolate;overflow:clip}
 .decor{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
@@ -20,8 +22,8 @@ main{--w:min(calc(100vw - 32px),600px);width:var(--w);height:100%;margin:auto;pa
 .stage{grid-area:stage;z-index:2;display:grid;place-items:center;container-type:size}
 .head{grid-area:head}.tape{grid-area:tape}.msg{grid-area:msg}.tray{grid-area:tray}main>.acts{grid-area:acts}
 .tape .joins{animation:joins 1s 2}@keyframes joins{50%{transform:scale(1.5)}}
-.head{display:flex;align-items:end;gap:16px}
-.head h1{font:var(--title);font-size:33px;line-height:1;margin:0;flex:1;white-space:nowrap}
+.head{display:flex;align-items:center;gap:14px}
+.head h1{font:var(--title);font-size:27px;line-height:1;margin:0;flex:1;white-space:nowrap}
 .num{text-align:right;font-size:14px;line-height:1.1}
 .num b{display:block;font:var(--title);font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
 .tape{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));padding:4px 6px;border-radius:8px}
@@ -30,7 +32,7 @@ main{--w:min(calc(100vw - 32px),600px);width:var(--w);height:100%;margin:auto;pa
 .board{position:relative;width:min(100cqw,calc(100cqh - var(--edge,8px)));aspect-ratio:1}
 .sew,.grid,.fx{position:absolute;inset:10px}
 .sew{width:calc(100% - 20px);height:calc(100% - 20px);overflow:visible;fill:none;stroke-linejoin:round}
-.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr))}
+.grid{display:grid;grid-template-columns:repeat(var(--across),minmax(0,1fr));grid-template-rows:repeat(var(--across),minmax(0,1fr))}
 .cell{position:relative;display:grid;place-items:center;border-radius:50%;container-type:size}
 .grid .cell:focus-visible{outline-offset:-3px}
 .cell::before{content:"";grid-area:1/1;border-radius:50%;width:6px;height:6px;background:var(--dot)}
@@ -45,7 +47,7 @@ main{--w:min(calc(100vw - 32px),600px);width:var(--w);height:100%;margin:auto;pa
 .fresh{animation:lit .45s}@keyframes lit{from{opacity:0}}
 .tag{position:absolute;z-index:3;transform:translate(-50%,-50%);padding:3px 8px;border-radius:10px;font:var(--digit);font-size:14px;line-height:1.1;pointer-events:none;background:var(--tag);color:var(--tagi);box-shadow:0 2px 0 #0004}
 .fx{pointer-events:none;z-index:4}
-.fx .cell{position:absolute;width:calc(100%/6);height:calc(100%/6);animation:off .42s ease-in both}
+.fx .cell{position:absolute;width:calc(100%/var(--across));height:calc(100%/var(--across));animation:off .42s ease-in both}
 @keyframes off{35%{transform:scale(1.28)}100%{transform:scale(.2) translateY(-90px) rotate(90deg);opacity:0}}
 .pop{position:absolute;transform:translate(-50%,-50%);font:var(--title);font-size:40px;line-height:1;color:#241a33;-webkit-text-stroke:8px #fff;paint-order:stroke fill;animation:pop 1.2s both}
 @keyframes pop{from{opacity:0;scale:.4}25%{opacity:1;scale:1.15}70%{opacity:1;scale:1}to{opacity:0;translate:0 -40px}}
@@ -74,36 +76,28 @@ main>.acts{flex-wrap:nowrap}
 #game .power[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:3px}.power[aria-pressed=true]::after{display:none}
 .power.won{animation:won .5s 3}@keyframes won{50%{scale:1.25}}
 .arming .btn{cursor:pointer}.arming .from .btn{scale:1.14;box-shadow:0 0 0 3px var(--tagi),0 0 0 7px var(--tag)}
-@media(max-width:380px){#game .head{gap:10px}#game .head h1{font-size:27px}#game.candy .head h1{font-size:20px}.candy .num b{font-size:16px!important}#game.push .head h1{font-size:24px}#game.push .head{gap:6px}.push .num b{font-size:19px}#game.pins .head h1{font-size:23px}}
+@media(max-width:380px){#game .head{gap:10px}#game .head h1{font-size:23px}.num b{font-size:19px}}
 @media(max-height:700px){
  main{gap:6px;padding-bottom:8px}.msg{margin:0;min-height:21px}
- .candy{--head:36px}.candy .decor{height:30px}.knit{--head:32px}.knit .decor{height:26px;background-size:auto 26px}.wood{--head:12px}.push,.pins{--head:10px}
- #game .tray .cell{width:58px;height:58px}.tray{padding-block:5px}.candy .tray{padding-top:13px}.knit .tray{padding-top:14px}.pins .tray{padding-top:14px}
+ .world{--head:12px}
+ #game .tray .cell{width:58px;height:58px}.tray{padding-block:5px}
 }
 /* Wider than tall: the board on the left, everything else beside it. */
 @media(min-aspect-ratio:1/1) and (min-width:560px){
  main{--side:312px;--gap:clamp(16px,3vw,40px);--w:min(calc(100vw - var(--side) - var(--gap) - 32px),calc(100dvh - var(--head) - 24px),720px);width:calc(var(--w) + var(--gap) + var(--side));gap:clamp(6px,2dvh,16px) var(--gap);align-content:center;grid-template-columns:var(--w) var(--side);grid-template-rows:minmax(0,1fr) auto auto auto auto auto minmax(0,1fr);grid-template-areas:"stage ." "stage head" "stage tape" "stage tray" "stage msg" "stage acts" "stage ."}
- .head{flex-wrap:wrap;gap:8px 24px}#game .head h1{flex:1 0 100%;font-size:38px}.num{text-align:left}
+ .head{flex-wrap:wrap;gap:8px 24px}#game .head h1{flex:1 0 60%;font-size:38px}.num{text-align:left}
  .tray{justify-self:stretch;justify-content:space-around}.msg{margin:0}main>.acts,.msg{width:100%}#game main>.acts{gap:8px}#game main>.acts .pill:not(.gear){padding-inline:12px;white-space:nowrap}
 }
 @media(min-aspect-ratio:1/1) and (min-width:560px) and (max-height:480px){
- .world{--head:12px}#game .decor{display:none}#game.wood .decor{display:block}#game .head h1{font-size:28px}#game .head{gap:4px 18px}
+ .world{--head:12px}#game .head h1{font-size:26px;flex:1 0 30%}#game .head{gap:4px 14px}
  #game .tray .cell{width:52px;height:52px}main{row-gap:5px}
 }
-/* Sheets stay plain white in every theme, so the previews are what you see. */
 .sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:520px;max-height:88dvh;overflow:auto;overscroll-behavior:contain;border:0;padding:14px 16px 20px;border-radius:22px 22px 0 0;background:#fff;color:#241a33;font:600 16px/1.3 Lexend,system-ui,sans-serif;box-shadow:0 -8px 30px #0005}
 .sheet::backdrop{background:none}
 .sheet[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40%);opacity:0}}
 .bar{display:flex;align-items:center;gap:8px;margin-bottom:10px}.bar h2{flex:1;font-size:22px;line-height:1.1;margin:0}
 .bar button{min-height:44px;padding:0 15px;border-radius:22px;background:#eeeaf3}.bar .done{background:#241a33;color:#fff}
-fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-legend{padding:0;margin-bottom:8px}
-fieldset label{position:relative;cursor:pointer;text-align:center;font-size:15px}
-fieldset label:last-child{grid-column:span 2;justify-self:center;width:calc(50% - 5px)}
-fieldset input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
-.peek{display:grid;place-items:center;height:78px;border-radius:14px;margin-bottom:4px;pointer-events:none}
-input:checked+.peek{box-shadow:0 0 0 3px #fff,0 0 0 6px #241a33}
-input:focus-visible+.peek{outline:3px solid #7a4dff;outline-offset:7px}
+.peek{display:grid;place-items:center;height:78px;border-radius:14px;pointer-events:none}
 .peek .board{grid-area:1/1;width:150px;margin:0;aspect-ratio:auto;height:58px;border-radius:12px}
 .peek .board::before,.peek .board::after{display:none}
 .peek .sew,.peek .grid{inset:0!important;margin:auto;width:138px!important;height:46px!important}
@@ -115,65 +109,123 @@ input:focus-visible+.peek{outline:3px solid #7a4dff;outline-offset:7px}
 #help{max-height:94dvh;padding-bottom:14px}#help h3{font-size:16px;margin:12px 0 0}
 .kit{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px;text-align:center;font-weight:400;font-size:14px}.kit span{display:grid;justify-items:center;align-content:start;gap:4px}
 .kit i{display:grid;place-items:center;width:34px;height:34px;border-radius:17px;background:var(--c);color:var(--i)}.kit svg{width:20px;height:20px}
+.wide:disabled{opacity:.45;cursor:default}
 .wide{display:block;width:100%;min-height:46px;margin-top:14px;border-radius:23px;background:#eeeaf3}
 .toast{position:fixed;z-index:40;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;width:max-content;max-width:calc(100vw - 20px);padding:5px 5px 5px 16px;border-radius:27px;background:#fff;color:#241a33;font:600 15px/1.2 Lexend,system-ui,sans-serif;box-shadow:0 4px 18px #0006;animation:drop .3s ease-out}
 @keyframes drop{from{transform:translate(-50%,-80px)}}
 .toast button{min-height:44px;min-width:44px;border-radius:22px}.toast .yes{margin-left:8px;padding:0 16px;background:#241a33;color:#fff}.toast .no-thanks{font-size:24px}
 @media(max-width:380px){#help li{grid-template-columns:150px minmax(0,1fr);gap:10px}#help .peek .board{width:138px}#help .peek .sew,#help .peek .grid{width:126px!important;height:42px!important}}
 @media(min-aspect-ratio:1/1) and (min-width:800px){.sheet{inset:auto 24px 24px auto;margin:0;width:400px;border-radius:22px}}
-@media(prefers-reduced-motion:reduce){*,::backdrop{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}.pop{display:none}}
+@media(prefers-reduced-motion:reduce){*,::backdrop{animation-duration:.01s!important;animation-iteration-count:1!important;animation-delay:0s!important;transition:none!important}.pop{display:none}}
 </style>
-<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="forest.css">
+<link rel="stylesheet" href="guide.css">
 </head><body>
 <div id="game" class="world"><div class="decor" aria-hidden="true"></div>
-<main>
-<header class="head"><h1>Button Up</h1><div class="num">Score<b id="score">0</b></div><div class="num">Best<b id="best">0</b></div></header>
+<section class="view" id="home" hidden><h1 tabindex="-1">Button Up</h1><div class="snail"></div><p>A cozy number puzzle</p>
+<button class="mode" id="classic"><span class="cell" id="m0"></span><span><b>Classic</b><small>Play on and on for your best score</small><small id="cs"></small></span></button>
+<button class="mode" id="challenge"><span class="cell" id="m1"></span><span><b>Challenge</b><small>Follow the trail, one goal at a time</small><small id="ts"></small></span></button>
+<button class="guide" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.500C9.500 4.500 6.500 4 3 4.500v13.500c3.500-.5 6.500 0 9 2 2.500-2 5.500-2.500 9-2V4.500c-3.500-.5-6.500 0-9 2zM12 6.500V20"/></svg>Field guide</button></section>
+<section class="view" id="map" hidden><div class="bank"><button class="home" id="out" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg></button><h2 tabindex="-1">Challenge</h2><button class="home guide" aria-label="Field guide" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.500C9.500 4.500 6.500 4 3 4.500v13.500c3.500-.5 6.500 0 9 2 2.500-2 5.500-2.500 9-2V4.500c-3.500-.5-6.500 0-9 2zM12 6.500V20"/></svg></button><span id="sum"></span></div><div class="land" id="land"></div></section>
+<main hidden>
+<header class="head"><button class="home" id="back"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg></button><h1 id="where" tabindex="-1"></h1><div class="num"><span id="n0"></span><b id="score">0</b></div><div class="num"><span id="n1"></span><b id="best">0</b></div></header>
+<p class="goal" id="goal" hidden></p>
 <div class="tape" id="tape" aria-hidden="true"></div>
 <div class="stage"><div class="board"><svg class="sew" id="sew" viewBox="0 0 600 600" aria-hidden="true"></svg><div class="grid" id="grid"></div><div class="fx" id="fx" aria-hidden="true"></div></div></div>
 <p class="msg" id="msg" role="status"></p>
 <div class="tray" id="tray" role="group" aria-label="Buttons to place"></div>
 <div class="acts"><button class="pill gear" id="undo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.500 4.500l-4.500 4.500 4.500 4.500M4.500 9h9.500a5.500 5.500 0 0 1 0 11h-4"/></svg><b></b></button><button class="pill gear power" id="pow0"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.500 9A8 8 0 0 0 5 8.500M4.500 4v5h5M4.500 15a8 8 0 0 0 14.500.5M19.500 20v-5h-5"/></svg><b></b></button><button class="pill gear power" id="pow1"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.500" cy="6.500" r="3"/><circle cx="6.500" cy="17.500" r="3"/><path d="M9 8.200L20 17M9 15.800L20 7"/></svg><b></b></button><button class="pill gear power" id="pow2"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4"/></svg><b></b></button><button class="pill gear" id="ask" aria-label="How to play" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 8.300a4.600 4.600 0 1 1 7 4c-1.700 1-2.500 1.700-2.500 3.200M12 20.200v.1"/></svg></button><button class="pill gear" id="gear" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="5.2" stroke-width="3.4"/><path stroke-width="3.6" d="M12 3v1.5M12 19.500V21M3 12h1.500M19.500 12H21M5.640 5.640l1 1M17.360 17.360l1 1M18.360 5.640l-1 1M6.640 17.360l-1 1"/></svg></button></div>
 </main>
-<div class="end" id="end" hidden><div role="dialog" aria-modal="true" aria-labelledby="eh"><h2 id="eh"></h2><strong id="es"></strong><p id="ep"></p><div class="acts"><button class="pill" id="eu">Undo</button><button class="pill" id="ea">Play again</button></div></div></div>
+<div class="end" id="end" hidden><div role="dialog" aria-modal="true" aria-labelledby="eh" aria-describedby="ep ef"><h2 id="eh"></h2><strong id="es"></strong><div class="stars" id="er"></div><p id="ep"></p><div class="met" id="ef"></div><div class="acts"><button class="pill" id="et">Trail</button><button class="pill" id="eu">Undo</button><button class="pill" id="ea">Play again</button></div></div></div>
+<div id="notice" role="status"></div>
 </div>
 <dialog class="sheet" id="help" aria-labelledby="hh"><div class="bar"><h2 id="hh">How to play</h2><button class="done" id="got">Got it</button></div>
 <ul><li><span class="peek" id="h1"></span><p><b>Count up</b>Place buttons so neighbors go in order, never diagonal.</p></li>
 <li><span class="peek" id="h2"></span><p><b>Light a path</b>Three or more in order light up. Tap to clear, or keep growing for more points.</p></li>
 <li><span class="peek" id="h3"></span><p><b>Follow the rings</b>Where your picked button fits: dashed makes a link, filled lights a path.</p></li></ul>
 <p>If a path forks, tap the other branch to light it instead. The game ends when the board is full and nothing can save you.</p>
-<h3>Power-ups, earned as you score</h3><div class="kit"><span><i id="k0"></i>Three new buttons</span><span><i id="k1"></i>Remove a button</span><span><i id="k2"></i>Switch two, or move one</span></div></dialog>
-<dialog class="sheet" id="settings" aria-labelledby="sh"><div class="bar"><h2 id="sh">Settings</h2><button id="snd">Sound on</button><button class="done" id="done">Done</button></div><fieldset id="themes"><legend>Theme</legend></fieldset><button class="wide" id="again">New game</button></dialog>
-<script src="themes.js"></script>
+<p><b>Challenge</b>Each level has a goal and only so many buttons. Use fewer to earn more stars.</p>
+<h3>Power-ups, earned as you score in Classic</h3><div class="kit"><span><i id="k0"></i>Three new buttons</span><span><i id="k1"></i>Remove a button</span><span><i id="k2"></i>Switch two, or move one</span></div></dialog>
+<dialog class="sheet" id="settings" aria-labelledby="sh"><div class="bar"><h2 id="sh">Settings</h2><button id="snd">Sound on</button><button class="done" id="done">Done</button></div><button class="wide" id="again">New game</button></dialog>
+<dialog class="sheet" id="card" aria-labelledby="ch"><div class="bar"><h2 id="ch"></h2><button id="no">Not now</button></div><p class="big" id="cg"></p><ul id="ct"></ul><button class="wide" id="go" autofocus>Play</button><button class="wide" id="over">Start over</button></dialog>
+<dialog class="sheet" id="guide" aria-labelledby="gh"><div class="bar"><h2 id="gh">Field guide</h2><button class="done" id="gd">Done</button></div><h3>Forest friends<span id="gm"></span></h3><ul id="gf"></ul><h3>Badges<span id="gn"></span></h3><ul id="gb"></ul></dialog>
+<script src="forest.js"></script>
+<script src="guide.js"></script>
 <script>
 {
 // Display, input and sound only. The rules, scoring, odds, undo and saves are Blood (game/), running as
-// the WebAssembly below; web/index.html has a placeholder that build.mjs fills in. Themes are in themes.css and themes.js.
-const WASM="__WASM__", SIDE=6, LOOK=0, SAVE=1, CLEARED=1, SWITCHED=2, FRESH=0, SNIP=1;
+// the WebAssembly below; web/index.html has a placeholder that build.mjs fills in. The forest is in forest.css and forest.js.
+const WASM="__WASM__", SIDE=6, STONE=99, LOOK=0, SAVE=1, CLEARED=1, SWITCHED=2, FRESH=0, SNIP=1;
 const POWERS=[['New buttons','Deals three new buttons'],['Remove','Takes a button off'],['Switch','Swaps or moves a button']];
 const HINT='Tap or drag a button onto the board.';
 const $=i=>document.getElementById(i), all=(n,f)=>Array.from({length:n},(_,i)=>f(i));
-const load=k=>{try{return JSON.parse(localStorage.getItem('count-'+k))}catch{return null}};
+const raw=k=>{try{return localStorage.getItem('count-'+k)}catch{return null}};
+const load=k=>{try{return JSON.parse(raw(k))}catch{return null}};
 const save=(k,v)=>{try{localStorage.setItem('count-'+k,JSON.stringify(v))}catch{}};
-let x,h,look,theme,sel=0,mute=!!load('mute'),drag=null,ac,sure=0,armed=0,from=-1,litKeys=new Set();
-const hue=v=>`--c:var(--c${v});--i:var(--i${v});--p:var(--p${v})`, btn=v=>`<span class="btn" style="${hue(v)}">${v}</span>`;
+// The levels' names. Everything else about them is in game/levels.blood.
+const NAMES=['First steps','Longer strides','Six in a row','Spring cleaning','The long way round','Snug','Tight squeeze','Slim pickings','Rocky patch','One to nine',
+  'Pick of two','Six little paths','Cozy corner','Two long walks','One at a time','Four at least','Close-knit','Any four will do','Few and far','Up to eight',
+  'Over the stones','Weeding','Stepping stones','Full basket','Bookends','Old friends','Lost and found','Pocket garden','Come what may','The big button'];
+// Each level's stars, 0 to 3, whatever the save holds. `mine` keeps them for the visit when storage is blocked,
+// and the higher count wins when another tab has saved some too.
+let mine=[];
+const stars=()=>{const s=load('stars'),n=i=>Math.max(mine[i]??0,Math.min(3,Math.trunc(Array.isArray(s)&&s[i])||0)),a=all(NAMES.length,n);return mine=a.slice(0,a.findLastIndex(v=>v)+1)};
+const award=l=>{mine[l.level-1]=Math.max(mine[l.level-1]??0,l.stars);save('stars',stars())};
+const guide=GUIDE(load,save,stars);
+// `h` is the game on the board: Classic's, or Challenge's. Both stay open, and `spy` only looks levels up.
+let x,h,classic,level,spy,look,fresh,side=SIDE,done=0,sel=0,mute=!!load('mute'),drag=null,ac,sure=0,armed=0,from=-1,litKeys=new Set();
+const hue=v=>`--c:var(--c${v});--i:var(--i${v});--p:var(--p${v})`, btn=(v,n=v)=>v===STONE?'<span class="rock"></span>':`<span class="btn" style="${hue(v)}">${n}</span>`;
+const STAR=on=>`<svg class="star${on?'':' none'}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.200 6.800.8-5 4.700 1.300 6.800-6-3.400-6 3.400 1.300-6.800-5-4.700 6.800-.8z"/></svg>`, rate=n=>all(3,i=>STAR(i<n)).join('');
 $('tape').innerHTML=all(9,i=>`<span style="${hue(i+1)}">${i+1}</span>`).join('');
 $('grid').innerHTML=all(SIDE*SIDE,()=>'<button class="cell"></button>').join('');
 $('tray').innerHTML=all(3,i=>`<button class="cell" id="pick${i}"></button>`).join('');
 const cells=[...$('grid').children], picks=[...$('tray').children];
 const pows=all(3,k=>$('pow'+k));
 pows.forEach((p,k)=>{p.style.cssText=hue([4,6,8][k]);$('k'+k).style.cssText=`--c:${['#ffd033','#ff9ccb','#8fc4ff'][k]};--i:#241a33`;$('k'+k).innerHTML=p.querySelector('svg').outerHTML});
-const mid=i=>[i%SIDE*100+50,(i/SIDE|0)*100+50], pos=i=>{const [a,b]=mid(i);return `left:${a/6}%;top:${b/6}%`};
+const mid=i=>[i%SIDE*100+50,(i/SIDE|0)*100+50], pos=i=>{const [a,b]=mid(i);return `left:${a/side}%;top:${b/side}%`};
 const enc=new TextEncoder(), dec=new TextDecoder(), seed=()=>Math.random()*2**32>>>0;
-function read(what){
-  const n=x.count_read(h,what,0,0), p=x.blood_alloc(n,16)>>>0;
-  x.count_read(h,what,p,n);
+function read(what,h_=h){
+  const n=x.count_read(h_,what,0,0), p=x.blood_alloc(n,16)>>>0;
+  x.count_read(h_,what,p,n);
   const text=dec.decode(new Uint8Array(x.memory.buffer,p,n).slice());
   x.blood_free(p,n,16);return text;
 }
 function open(text){
   const b=enc.encode(text), n=Math.max(b.length,1), p=x.blood_alloc(n,16)>>>0;
   new Uint8Array(x.memory.buffer,p,b.length).set(b);
-  h=x.count_new(seed(),p,b.length);x.blood_free(p,n,16);
+  const made=x.count_new(seed(),p,b.length);x.blood_free(p,n,16);return made;
+}
+// The state of a game. Classic's best is never under `floor`, a best that its save doesn't have.
+const peek=h_=>{const l=JSON.parse(read(LOOK,h_));if(!l.level){l.record&&=l.score>floor;l.best=Math.max(l.best,floor)}return l};
+// ---------- saves ----------
+// For each save: what storage held when this page last read or wrote it, and the game's own text then.
+let mod,floor=0,at={},held={};const bad=new Set();
+// A save is text inside a JSON string.
+const textOf=r=>{try{const v=JSON.parse(r);return typeof v==='string'?v:v?r:''}catch{return ''}};
+const bests=t=>{try{const g=JSON.parse(t);return [g.best,g.table?.score].map(n=>Number.isSafeInteger(n)?n:0)}catch{return [0]}}, bestIn=t=>Math.max(...bests(t));
+const boot=()=>{x=new WebAssembly.Instance(mod,{}).exports;x.__wasm_call_ctors?.()};
+// Opens the saves another tab has changed, or both at the start. There's no closing a game, so an unchanged
+// one stays as it is. A save that stops the game breaks the instance, so a new one starts without it.
+// Says whether the game on the board was replaced.
+function sync(given={}){
+  const on=[classic,level].indexOf(h);let moved=false;
+  for(let i=0;i<2;i++){
+    const k=i?'trail':'blood',r=raw(k);if(k in at&&(r===at[k]||r===null))continue;
+    const t=[given[k],textOf(r),held[k]].find(t=>t&&!bad.has(t))??'';
+    try{
+      const g=open(t),l=peek(g);
+      if(!i){const b=Math.max(bestIn(textOf(r)),bestIn(textOf(raw('before-challenge'))));floor=Math.max(floor,bests(held[k])[0],b>l.best?b:0)}
+      held[k]=read(SAVE,g);at[k]=r;i?level=g:classic=g;moved||=i===on;
+    }catch(e){if(!t)throw e;console.warn('A save could not be opened:',e);bad.add(t);boot();at={};spy=null;i=-1}
+  }
+  spy??=open('');if(on>=0)h=on?level:classic;
+  return moved;
+}
+// Saves the game on the board if it changed since it was opened or saved. Only opening one writes nothing.
+function keep(k){
+  let t=read(SAVE);if(t===held[k])return;held[k]=t;
+  if(k==='blood'){const r=raw(k);if(r!==at[k])floor=Math.max(floor,bestIn(textOf(r)));if(bestIn(t)<floor)t=t.replace(/"best":\d+}$/,`"best":${floor}}`)}
+  save(k,t);at[k]=raw(k);
 }
 const SCALE=[0,2,4,5,7,9,11,12,14];
 function note(v,at=0,d=.22,type='triangle'){
@@ -184,23 +236,15 @@ function note(v,at=0,d=.22,type='triangle'){
 }
 const say=t=>{$('msg').textContent=t};
 function shake(el){el.classList.remove('no');void el.offsetWidth;el.classList.add('no')}
-// Every theme draws links and lit paths from the same layers; its CSS decides how they look.
 const link=(a,b)=>{const [q,r]=mid(a),[s,t]=mid(b),d=`M${q} ${r}L${s} ${t}`;return `<path class="l1" d="${d}"/><path class="l2" d="${d}"/>`};
 const lit=(at,vals,fresh)=>`<g${fresh?' class="fresh"':''}>`+['r1','r2','r3'].map(c=>`<polyline class="${c}" points="${at.map(c=>mid(c).join()).join(' ')}"/>`).join('')+
   at.slice(1).map((c,i)=>`<path class="step" style="--c:var(--c${vals[at[i]]})" d="M${mid(at[i])}L${mid(c)}"/>`).join('')+'</g>';
-// A strip of three cells in a theme's own look, for the sheets. A cell is a number, or the class of a hint ring.
+// A strip of three cells, for the sheets. A cell is a number, or the class of a hint ring.
 const strip=(under,at)=>`<span class="board"><svg class="sew" viewBox="0 0 300 100">${under}</svg><span class="grid">${at.map(v=>v>0?`<span class="cell">${btn(v)}</span>`:`<span class="cell ${v}" style="--h:var(--c3)"></span>`).join('')}</span></span>`;
 const LIT=strip(lit([0,1,2],[3,4,5]),[3,4,5]).replaceAll('class="cell"','class="cell lit"');
-$('themes').insertAdjacentHTML('beforeend',THEMES.map(t=>`<label><input type="radio" name="theme" value="${t.id}"><span class="peek world ${t.id}" aria-hidden="true">${LIT}</span>${t.name}</label>`).join(''));
 const HELP={h1:strip(link(0,1)+link(1,2),[1,2,1]),h2:LIT,h3:strip(link(1,2),['joins',4,5])};
-function dress(id){
-  theme=THEMES.find(t=>t.id===id)??THEMES.find(t=>t.id==='wood');
-  const art=ART[theme.id];
-  $('game').className='world '+theme.id;document.documentElement.style.background=theme.ground;document.querySelector('[name=theme-color]').content=theme.ground;
-  document.querySelector('.decor').innerHTML=art?.decor??'';document.querySelector('h1').innerHTML=art?.title??'Button Up';
-  for(const k in HELP){$(k).className='peek world '+theme.id;$(k).innerHTML=HELP[k]}
-  document.querySelector(`#themes [value=${theme.id}]`).checked=true;
-}
+for(const k in HELP){$(k).className='peek world';$(k).innerHTML=HELP[k]}
+document.querySelector('.decor').innerHTML=FOREST;document.querySelector('#home .snail').innerHTML=SNAIL;$('m0').innerHTML=btn(9,'∞');$('m1').innerHTML=btn(5,1);
 // Where the picked button would link (dashed ring) or light a path (filled ring).
 function hints(){
   cells.forEach((c,i)=>{const n=armed?0:look.reach[sel][i];c.classList.toggle('from',i===from);c.classList.toggle('near',n===2);c.classList.toggle('joins',n>2);c.style.setProperty('--h',`var(--c${look.tray[sel]})`)});
@@ -210,45 +254,70 @@ function hints(){
 // A power-up waiting for its button. `armed` is which one, and `from` the first button of a switch.
 function arm(k=0){armed=k;from=-1;hints()}
 function draw(...fresh){
-  armed=0;from=-1;const was=look;look=JSON.parse(read(LOOK));
+  armed=0;from=-1;const was=look;look=peek(h);
+  side=look.side;$('game').style.setProperty('--across',side);$('sew').setAttribute('viewBox',`0 0 ${side*100} ${side*100}`);
   const path={};look.lit.forEach(p=>p.cells.forEach(c=>path[c]=p));
   cells.forEach((c,i)=>{const v=look.cells[i],p=path[i];
     if(c.dataset.v!==String(v)){c.dataset.v=v;c.innerHTML=v?btn(v):''}
+    c.hidden=i%SIDE>=side||i>=side*SIDE;
     c.classList.toggle('new',fresh.includes(i));c.classList.toggle('lit',!!p);
-    c.setAttribute('aria-label',`Row ${(i/SIDE|0)+1}, column ${i%SIDE+1}: ${v||'empty'}${p?`, in a lit count of ${p.cells.length} for ${p.points} points`:''}`)});
+    c.setAttribute('aria-label',`Row ${(i/SIDE|0)+1}, column ${i%SIDE+1}: ${v===STONE?'rock':v||'empty'}${p?`, in a lit path of ${p.cells.length}${look.level?'':` for ${p.points} points`}`:''}`)});
   const keys=new Set(look.lit.map(p=>p.cells.join()));
   $('sew').innerHTML=look.links.map(l=>link(l.from,l.to)).join('')+look.lit.map(p=>lit(p.cells,look.cells,!litKeys.has(p.cells.join()))).join('');
   litKeys=keys;
   document.querySelectorAll('.tag').forEach(t=>t.remove());
   for(const p of look.lit){const last=p.cells.at(-1),[a,b]=mid(last),t=document.createElement('span');
-    t.className='tag';t.textContent='+'+p.points;t.style.cssText=`left:${Math.min(a+34,568)/6}%;top:${(b-43)/6}%`;$('grid').append(t)}
-  picks.forEach((p,i)=>{const v=String(look.tray[i]);if(p.dataset.v!==v){p.dataset.v=v;p.innerHTML=btn(v)}p.setAttribute('aria-label','Button '+v)});
+    t.className='tag';t.textContent=look.level?counts(p)?'✓':`${p.cells.length}/${look.length}`:'+'+p.points;t.hidden=look.level&&!look.length;t.style.cssText=`left:${Math.min(a+34,side*100-32)/side}%;top:${(b-43)/side}%`;$('grid').append(t)}
+  picks.forEach((p,i)=>{p.hidden=i>=look.tray.length;if(p.hidden)return;const v=String(look.tray[i]);if(p.dataset.v!==v){p.dataset.v=v;p.innerHTML=btn(v)}p.setAttribute('aria-label','Button '+v)});
   [...$('tape').children].forEach((s,i)=>{s.className=i<look.top?(was&&i>=was.top?'joins':''):'off'});
-  $('score').textContent=look.score;$('best').textContent=look.best;save('blood',read(SAVE));
+  const lv=look.level;if(sel>=look.tray.length)sel=0;
+  $('where').textContent=lv?`Level ${lv}`:'Classic';$('back').setAttribute('aria-label',lv?'Trail':'Home');
+  $('n0').textContent=lv?'Done':'Score';$('n1').textContent=lv?'Buttons':'Best';$('score').textContent=lv?`${look.done}/${look.goal}`:look.score;$('best').textContent=lv?look.spare:look.best;
+  $('tape').hidden=!!lv;$('goal').hidden=!lv;$('goal').textContent=lv?aimOf(look):'';$('tray').classList.toggle('spent',!!lv&&!look.spare);
+  keep(lv?'trail':'blood');if(look.won)award(look);
   $('eu').textContent=`Undo (${look.undos})`;$('undo').querySelector('b').textContent=look.undos;$('undo').setAttribute('aria-label',`Undo, ${look.undos} left`);
-  pows.forEach((p,k)=>{const n=look.powers[k];p.querySelector('b').textContent=n||'';p.classList.toggle('have',n>0);p.classList.toggle('next',k===look.next);p.style.setProperty('--t',look.toward);
+  pows.forEach((p,k)=>{const n=look.powers[k];p.querySelector('b').textContent=n||'';p.classList.toggle('have',n>0);p.classList.toggle('next',!lv&&k===look.next);p.style.setProperty('--t',look.toward);
     p.setAttribute('aria-label',`${POWERS[k][0]}: ${POWERS[k][1]}. ${n} left`)});
-  $('undo').disabled=$('eu').disabled=!look.can_undo;
+  $('undo').disabled=$('eu').disabled=!look.can_undo||look.won;$('again').disabled=look.won;
   $('snd').textContent=mute?'Sound off':'Sound on';$('snd').setAttribute('aria-pressed',!mute);
   hints();
+  clearTimeout(done);if(look.won)done=setTimeout(finish,700+look.longest*65);
   const wasOpen=!$('end').hidden;$('end').hidden=!look.over;
-  if(look.over&&!wasOpen){document.querySelectorAll('.sheet').forEach(d=>d.close());$('eh').textContent=look.record&&look.score?'Your best yet!':theme.over;$('es').textContent=look.score;
-    $('ep').textContent=look.clears?`${look.clears} ${look.clears===1?'count':'counts'} cleared, the longest ${look.longest} buttons. Best: ${look.best}`:`Best: ${look.best}`;$('ea').focus()}
+  if(look.over&&!wasOpen)finish();else if(wasOpen&&!look.over)$('where').focus();
+  guide.saw(look,was);
   return was;
 }
-const stuck=()=>look.lit.length?'Board full! Tap a lit count to clear it.':'Board full! A power-up can save you.';
+// Whether clearing a path counts for the level's goal, and the goal in words.
+const counts=p=>look.length>0&&p.cells.length>=look.length;
+const aimOf=l=>l.length?`Clear ${l.goal>1?l.goal+' paths':'a path'}${l.length>l.ready?` of ${l.length} or more`:''}`:`Clear the ${l.goal} buttons already there`;
+// Shows the end of a game, or of a level either way. All of it is saved by now.
+function finish(){
+  document.querySelectorAll('.sheet').forEach(d=>d.close());
+  const lv=look.level,won=look.won;
+  if(won)[1,3,5,8].forEach((v,i)=>note(v,i*.12,.4));
+  $('end').hidden=false;$('es').hidden=!!lv;$('er').hidden=!won;$('eu').hidden=won;$('et').hidden=!lv||won;$('er').innerHTML=won?rate(look.stars):'';$('er').setAttribute('aria-label',`${look.stars} of 3 stars`);
+  $('ea').textContent=won?lv<look.levels?'Onward':'To the trail':lv?'Try again':'Play again';
+  $('eh').textContent=won?`Level ${lv} done!`:lv?look.spare?'The forest is full':'Out of buttons':look.record&&look.score?'Your best yet!':'The forest is full';$('es').textContent=look.score;
+  $('ep').textContent=won?`You used ${look.placed} buttons.${look.stars<3?` ${look.stars>1?'Three stars takes':'Two stars takes'} ${look.stars>1?look.three:look.two} or fewer.`:' That\'s as good as it gets!'}`
+    :lv?`${aimOf(look)}. You got to ${look.done} of ${look.goal}.`
+    :look.clears?`${look.clears} ${look.clears===1?'path':'paths'} cleared, the longest ${look.longest} buttons. Best: ${look.best}`:`Best: ${look.best}`;$('ef').innerHTML=won?guide.won(look):'';$('ea').focus();
+}
+const stuck=()=>look.lit.length?'Board full! Tap a lit path to clear it.':'Board full! A power-up can save you.';
 function place(slot,at){
+  if(look.won)return;
   const v=look.tray[slot];
-  if(!x.count_place(h,slot,at)){if(look.cells[at])shake(cells[at]);return}
+  if(!x.count_place(h,slot,at)){if(look.cells[at])shake(cells[at]);else if(look.level&&!look.spare){shake($('tray'));say(last())}return}
   const before=Math.max(0,...look.lit.map(p=>p.cells.length));
   draw(at);note(v);
   const on=look.lit.find(p=>p.cells.includes(at));
-  say(look.full&&!look.over?stuck():on?(on.cells.length===3&&before<3?`Tap to clear for ${on.points}, or keep growing.`:`${on.cells.length} in order, worth ${on.points}.`):'');
+  say(look.over?'':look.full?stuck():look.level&&!look.spare?last():look.level?on?!look.length||counts(on)?`${on.cells.length} in order. Tap to clear!`:`${on.cells.length} in order. Grow it to ${look.length}.`:''
+    :on?(on.cells.length===3&&before<3?`Tap to clear for ${on.points}, or keep growing.`:`${on.cells.length} in order, worth ${on.points}.`):'');
 }
+const last=()=>look.lit.length?'That was the last button. Tap a lit path to clear it.':'That was the last button. A power-up might still do it.';
 // Flies buttons off the board, for a cleared path or a removed button.
 function fly(at,vals,more=''){
   const box=document.createElement('div');
-  box.innerHTML=at.map((c,i)=>`<span class="cell" style="left:${c%SIDE*100/6}%;top:${(c/SIDE|0)*100/6}%;animation-delay:${i*65}ms">${btn(vals[c])}</span>`).join('')+more;
+  box.innerHTML=at.map((c,i)=>`<span class="cell" style="left:${c%SIDE*100/side}%;top:${(c/SIDE|0)*100/side}%;animation-delay:${i*65}ms">${btn(vals[c])}</span>`).join('')+more;
   $('fx').append(box);setTimeout(()=>box.remove(),1300+at.length*65);
 }
 function tap(at){
@@ -256,18 +325,19 @@ function tap(at){
   if(what===SWITCHED){draw();note(vals[at]);say('Switched. Tap again to clear this one.')}
   else if(what===CLEARED){
     const was=draw(), n=path.cells.length;
-    fly(path.cells,vals,`<span class="pop" style="${pos(path.cells[n>>1])}">+${path.points}</span>`);
+    fly(path.cells,vals,`<span class="pop" style="${pos(path.cells[n>>1])}">${look.level?look.done>was.done?`${look.done}/${look.goal}`:'':'+'+path.points}</span>`);
     path.cells.forEach((c,i)=>note(vals[c],i*.065,.3));
     const won=pows.filter((p,k)=>look.powers[k]>was.powers[k]);
     won.forEach(p=>{p.classList.remove('won');void p.offsetWidth;p.classList.add('won')});if(won.length)[5,7,9].forEach((v,i)=>note(v,.3+n*.065+i*.09,.3));
-    say(won.length?`+${path.points}, and you earned ${won.length>1?won.length+' power-ups':POWERS[pows.indexOf(won[0])][0]}!`:look.top>was.top?`${look.top} joins the count!`:n>=6?`What a count! ${n} buttons for ${path.points}.`:`${n} buttons for ${path.points}.`);
-  }else{shake(cells[at]);say(look.full?stuck():'It takes three in order to clear.')}
+    say(look.level?look.won?'You did it!':look.done>was.done?`${look.done} of ${look.goal} done.`:look.length?`Cleared. Only paths of ${look.length} count here.`:'Cleared.':won.length?`+${path.points}, and you earned ${won.length>1?won.length+' power-ups':POWERS[pows.indexOf(won[0])][0]}!`:look.top>was.top?`${look.top} joins the count!`:n>=6?`What a count! ${n} buttons for ${path.points}.`:`${n} buttons for ${path.points}.`);
+  }else{shake(cells[at]);say(look.full?stuck():`It takes ${['three','four'][look.ready-3]} in order to clear.`)}
 }
 function usePower(k){
-  if(!look.powers[k]){shake(pows[k]);arm();say(`${POWERS[k][1]}. Next at ${look.due[k]}.`);return}
+  if(look.won)return;
+  if(!look.powers[k]){shake(pows[k]);arm();say(look.level?`${POWERS[k][0]}: none left in this level.`:`${POWERS[k][1]}. Next at ${look.due[k]}.`);return}
   if(k===FRESH){x.count_power(h,k,0,0);draw();picks.forEach((p,i)=>{p.classList.remove('new');void p.offsetWidth;p.classList.add('new');note(look.tray[i],i*.07)});say('Three new buttons.');return}
   if(armed===k){arm();say('');return}
-  if(!look.cells.some(Boolean)){shake(pows[k]);say('The board is empty.');return}
+  if(!look.cells.some(v=>v&&v<STONE)){shake(pows[k]);say('The board is empty.');return}
   arm(k);say(k===SNIP?'Tap the button to remove.':'Tap the button to move.');
 }
 function aim(at){
@@ -280,13 +350,81 @@ function aim(at){
   else{draw(a,at);note(vals[a]);if(vals[at])note(vals[at],.08);say(vals[at]?'Switched places.':'Moved.')}
   if(look.full&&!look.over)say(stuck());
 }
-const act=at=>armed?aim(at):look.cells[at]?tap(at):place(sel,at);
-function undo(){if(x.count_undo(h)){draw();say('Took that back.')}}
-function restart(){x.count_restart(h,seed());sel=0;draw();say(HINT)}
-function calm(){clearTimeout(sure);sure=0;$('again').textContent='New game'}
+const act=at=>look.won?0:look.cells[at]===STONE?(shake(cells[at]),say('Nothing grows on a rock.')):armed?aim(at):look.cells[at]?tap(at):place(sel,at);
+function undo(){if(!look.won&&x.count_undo(h)){draw();say('Took that back.')}}
+function restart(){look.level?x.count_level(h,look.level):x.count_restart(h,seed());sel=0;draw();say(HINT)}
+// ---------- home, the trail and its levels ----------
+const MAIN=document.querySelector('main'), calmly=matchMedia('(prefers-reduced-motion:reduce)');
+let way,walking=0,screen;
+// Changes the screen. Focus goes to the new one's heading, as the button that had it is gone.
+function show(what){$('home').hidden=what!=='home';$('map').hidden=what!=='map';MAIN.hidden=what!=='play';if(what!=='play'){$('end').hidden=true;clearTimeout(done)}
+  if(screen&&screen!==what)({home:$('home'),map:$('map'),play:MAIN})[what].querySelector('[tabindex]').focus({preventScroll:true});screen=what}
+function home(){sync();show('home');save('mode','home');tell()}
+function tell(){
+  const c=peek(classic),s=stars();
+  $('cs').textContent=c.best?`Best: ${c.best.toLocaleString()}`:'';$('ts').innerHTML=s.length?`${STAR(1)} ${total(s)} of ${c.levels*3}`:`${c.levels} levels`;
+}
+const total=s=>s.reduce((a,b)=>a+b,0);
+function play(which){h=which;litKeys=new Set();look=null;sel=0;draw();show('play');save('mode',look.level?'challenge':'classic');say(look.can_undo||look.score?'Welcome back.':HINT);if(fresh){fresh=false;$('help').showModal()}}
+// Another tab saved something, or may have while this one slept.
+function catchUp(){
+  const moved=sync();
+  if(!$('home').hidden)tell();else if(moved&&!MAIN.hidden&&!look.won){litKeys=new Set();look=null;draw();say('')}
+}
+// The next level to beat is the last one open. The snail waits there, or at clearing `at`.
+function map(at){
+  sync();const s=stars(),n=look?.levels??peek(classic).levels,open=Math.min(s.length+1,n);
+  if(!way){way=trail(n);$('land').innerHTML=way.art+way.at.map(([a,b],i)=>`<button class="cell spot" style="left:${a/4}%;top:${b/way.H*100}%"></button>`).join('')+`<div class="snail">${SNAIL}</div>`;
+    way.spots=[...$('land').querySelectorAll('.spot')];way.snail=$('land').querySelector('.snail');way.spots.forEach((b,i)=>b.onclick=()=>card(i+1))}
+  way.spots.forEach((b,i)=>{b.disabled=i>=open;b.classList.toggle('here',i===open-1&&!s[i]);b.innerHTML=btn(i%9+1,i+1)+(s[i]?`<span class="row">${rate(s[i])}</span>`:'');b.setAttribute('aria-label',`Level ${i+1}, ${NAMES[i]}${i>=open?', not open yet':s[i]?`, ${s[i]} of 3 stars`:''}`)});
+  $('sum').innerHTML=`${STAR(1)} ${total(s)}/${n*3}`;show('map');save('mode','map');stand(at??open);
+}
+// Puts the snail somewhere and keeps it in view. Beside a clearing it stands clear of the number.
+function put(a,b,left){way.snail.style.left=a/4+'%';way.snail.style.top=b/way.H*100+'%';way.snail.classList.toggle('left',left);$('map').scrollTop=b/way.H*$('land').offsetHeight-$('map').clientHeight*.55}
+const beside=i=>{const [a,b]=way.at[i],o=a>200?-62:62;return [a+o,b+14,o>0]};
+const stand=n=>put(...beside(n-1));
+// Walks the snail from clearing `n` to the next, then runs `then`. A tap or a key skips to the end.
+// It's the click that skips: on a press, the next card would open under the finger and close as it lifts.
+function walk(n,then){
+  const from=beside(n-1),to=beside(n),line=document.createElementNS('http://www.w3.org/2000/svg','path');line.setAttribute('d',way.steps[n-1]);
+  const len=line.getTotalLength(),began=performance.now();let skip=calmly.matches;
+  walking=1;
+  const hurry=()=>skip=true, key=e=>{if(!e.repeat&&(e.key==='Escape'||(e.key==='Enter'||e.key===' ')&&!e.target.closest('.bank button,dialog'))){e.preventDefault();hurry()}};
+  const stop=()=>{$('map').removeEventListener('click',hurry);removeEventListener('keydown',key);walking=0};
+  $('map').addEventListener('click',hurry);addEventListener('keydown',key);
+  const ease=t=>t*t*(3-2*t);
+  const step=now=>{
+    const t=skip?1:Math.min(1,(now-began)/1900);
+    if($('map').hidden){stop();return}
+    if(t===1){stand(n+1);setTimeout(()=>{stop();if(!$('map').hidden&&!document.querySelector('dialog[open]'))then()},skip?0:200);return}
+    const e=ease(t),p=line.getPointAtLength(len*e),near=Math.max(0,1-e*5),far=Math.max(0,(e-.8)*5),end=near?[from,way.at[n-1],near]:[to,way.at[n],far];
+    put(p.x+(end[0][0]-end[1][0])*end[2],p.y+14*end[2]-Math.abs(Math.sin(t*Math.PI*6))*9,way.at[n][0]<way.at[n-1][0]);
+    requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+}
+function card(n){
+  if(walking)return;
+  sync();x.count_level(spy,n);const l=peek(spy),now=peek(level),on=now.level===n&&now.spare<l.spare&&!now.won&&!now.over,kit=POWERS.filter((_,k)=>l.powers[k]).map(p=>p[0].toLowerCase());
+  $('ch').textContent=`${n}. ${NAMES[n-1]}`;$('cg').textContent=aimOf(l)+'.';
+  $('ct').innerHTML=[`${l.spare} buttons to do it with`,`${STAR(1)}${STAR(1)}${STAR(1)} for using ${l.three} or fewer`,l.side<SIDE&&'A smaller board',l.tray.length<3&&'Only two buttons to pick from',l.ready>3&&'Paths need four to light up',l.cells.some((v,i)=>v===STONE&&i%SIDE<l.side&&i<l.side*SIDE)&&'Rocks in the way',kit.length&&`Power-ups: ${kit.join(', ')}`].filter(Boolean).map(s=>`<li>${s}</li>`).join('');
+  $('go').textContent=on?'Keep going':'Play';$('over').hidden=!on;
+  const go=anew=>{$('card').close();if(anew||peek(level).level!==n)x.count_level(level,n);dive(n)};
+  $('go').onclick=()=>go(!on);$('over').onclick=()=>go(true);$('card').showModal();
+}
+// The clearing grows until it's the board.
+function dive(n){
+  const m=$('map'),r=way.spots[n-1].getBoundingClientRect(),o=m.getBoundingClientRect();
+  m.style.transformOrigin=`${r.x+r.width/2-o.x}px ${r.y+r.height/2-o.y}px`;
+  play(level);m.hidden=false;m.classList.add('dive');setTimeout(()=>{m.classList.remove('dive');m.hidden=!MAIN.hidden},calmly.matches?0:500);
+}
+function onward(){
+  if(!look.won){restart();return}
+  const n=look.level;map(n);if(n<look.levels)walk(n,()=>card(n+1));
+}
+function calm(){clearTimeout(sure);sure=0;$('again').textContent=look?.level?'Restart level':'New game'}
 function bind(){
   cells.forEach((c,i)=>{c.onclick=()=>act(i);c.onkeydown=e=>{const to={ArrowLeft:i%SIDE?i-1:i,ArrowRight:(i+1)%SIDE?i+1:i,ArrowUp:i-SIDE,ArrowDown:i+SIDE}[e.key];if(to!==undefined){e.preventDefault();cells[to]?.focus()}}});
-  const pick=i=>{sel=i;armed?(arm(),say('')):hints()};
+  const pick=i=>{if(i>=look.tray.length)return;sel=i;armed?(arm(),say('')):hints()};
   picks.forEach((p,i)=>{p.onclick=()=>pick(i);p.onpointerdown=e=>{if(!drag&&e.button===0){pick(i);drag={i,id:e.pointerId,x:e.clientX,y:e.clientY,up:e.pointerType==='touch'?52:0}}}});
   // A dragged button floats above the finger, and lands where the button is, not the finger.
   const under=e=>cells.indexOf(document.elementFromPoint(e.clientX,e.clientY-drag.up)?.closest('#grid .cell'));
@@ -300,23 +438,33 @@ function bind(){
   });
   addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;const {g,i}=drag,u=g?under(e):-1;stop();if(u>=0)place(i,u)});
   addEventListener('pointercancel',stop);
-  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||look.over||document.querySelector('.sheet[open]'))return;const k=e.key.toLowerCase();if(k>='1'&&k<='3')pick(k-1);else if(k==='u')undo();else if(k==='escape'&&armed){arm();say('')}});
-  $('undo').onclick=$('eu').onclick=undo;$('ea').onclick=restart;
+  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||MAIN.hidden||look.over||look.won||document.querySelector('.sheet[open]'))return;const k=e.key.toLowerCase();if(k>='1'&&k<='3')pick(k-1);else if(k==='u')undo();else if(k==='escape'&&armed){arm();say('')}});
+  $('undo').onclick=$('eu').onclick=undo;$('ea').onclick=onward;$('et').onclick=()=>map(look.level);
+  $('classic').onclick=()=>{sync();play(classic)};$('challenge').onclick=()=>map();$('out').onclick=home;$('back').onclick=()=>look.level?map(look.level):home();
   pows.forEach((p,k)=>p.onclick=()=>usePower(k));
-  $('again').onclick=()=>{if(sure||!look.cells.some(Boolean)){calm();restart();$('settings').close()}else{$('again').textContent='Start over?';sure=setTimeout(calm,3000)}};
-  for(const [by,sheet,done] of [['gear','settings','done'],['ask','help','got']]){const d=$(sheet);$(by).onclick=()=>d.showModal();$(done).onclick=()=>d.close();
+  $('again').onclick=()=>{if(sure||!look.can_undo&&!look.score&&!look.placed){calm();restart();$('settings').close()}else{$('again').textContent='Start over?';sure=setTimeout(calm,3000)}};
+  for(const [by,sheet,shut] of [['gear','settings','done'],['ask','help','got'],['','card','no'],['','guide','gd']]){const d=$(sheet);if(by)$(by).onclick=()=>{calm();d.showModal()};$(shut).onclick=()=>d.close();
     d.onclick=e=>{const r=d.getBoundingClientRect();if(e.target===d&&(e.clientY<r.top||e.clientX<r.left||e.clientX>r.right||e.clientY>r.bottom))d.close()}}
   $('help').onclose=()=>save('helped',true);
-  $('themes').onchange=e=>{dress(e.target.value);save('theme',theme.id)};
   $('snd').onclick=()=>{mute=!mute;save('mute',mute);draw();note(5)};
+  addEventListener('storage',e=>{if(!e.key||/^count-(blood|trail|stars)$/.test(e.key))catchUp()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)catchUp()});
 }
 const hot=window.claude?.hot;
-const start=d=>{const fresh=!d?.save&&!load('blood')&&!load('helped');dress(d?.theme??load('theme'));open(d?.save||load('blood')||'');draw();say(look.score||look.can_undo?'Welcome back.':HINT);
+const start=d=>{
+  // Saves from before Challenge are Classic's, under the same key. This keeps a copy of one exactly as it was,
+  // even if it can't be read.
+  const old=raw('blood');if(old!==null&&raw('before-challenge')===null)try{localStorage.setItem('count-before-challenge',old)}catch{}
+  fresh=!d?.save&&old===null&&!load('helped');
+  sync({blood:d?.save,trail:d?.trail});
+  const mode=d?.mode??load('mode'),l=peek(level);
+  if(l.won)award(l);guide.start(peek(classic),l);
   // Listeners go on last: nothing may call into the game before it exists.
-  bind();if(fresh)$('help').showModal();hot?.snapshot?.(()=>({save:read(SAVE),theme:theme.id}))};
+  bind();mode==='classic'?play(classic):mode==='challenge'&&l.level&&!l.won?play(level):mode==='challenge'||mode==='map'?map():home();
+  hot?.snapshot?.(()=>({save:read(SAVE,classic),trail:read(SAVE,level),mode:load('mode')}))};
 WebAssembly.instantiate(Uint8Array.from(atob(WASM),c=>c.charCodeAt(0)),{}).then(m=>{
-  x=m.instance.exports;x.__wasm_call_ctors?.();
+  mod=m.module;x=m.instance.exports;x.__wasm_call_ctors?.();
   hot?.ready?hot.ready(start):start(hot?.data);
-}).catch(e=>{say('The game could not start in this browser.');console.error(e)});
+}).catch(e=>{show('play');say('The game could not start in this browser.');console.error(e)});
 }
 </script></body></html>

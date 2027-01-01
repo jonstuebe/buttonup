@@ -1,0 +1,25 @@
+/* The field guide, its two buttons, and the notice for a new badge. */
+#home .guide{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 18px 0 14px;border-radius:22px;background:#0d2f2de0;color:#fff3cf;margin-top:4px}
+.guide svg{width:24px;height:24px;flex:none}
+#guide{padding-top:0}#guide .bar{position:sticky;top:0;z-index:1;margin:0 -16px;padding:14px 16px 10px;background:#fff}
+#guide h3{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:6px 0 10px;font-size:17px}#guide h3 span{font-size:14px;font-weight:400}
+#guide ul{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:14px 12px}#guide p{margin:0;font-weight:400;font-size:14px;line-height:1.35}#guide b{display:block;font-weight:600;font-size:16px;line-height:1.25}
+#gf{grid-template-columns:1fr 1fr}#gf b{margin:8px 0 2px}
+.pic{display:grid;place-items:center;border-radius:30px 24px 32px 22px;background:radial-gradient(circle,#6db05a 0 2px,#0000 3px) 0 0/23px 19px,#4b8f4a;box-shadow:inset 0 0 0 4px #63a655}.pic svg{display:block;width:min(74%,120px);margin:12px 0}
+.unmet .pic svg{filter:brightness(0);opacity:.42}
+#gb li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center}
+.knob{width:44px;height:44px;fill:color-mix(in srgb,var(--c),#3a1230 38%)}.knob .top{fill:var(--c)}.knob .rim{fill:none;stroke:color-mix(in srgb,var(--c),#3a1230 38%);stroke-width:2}
+#gb .unmet .knob{fill:#c3bccf}#gb .unmet .top{fill:#e6e1ed}#gb .unmet .rim{stroke:#c3bccf}#gb .unmet g{fill:#9a91aa}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* A tap goes through it, and a script keeps it off the board. */
+#notice{position:fixed;z-index:31;width:max-content;max-width:calc(100vw - 20px);transform:translateX(-50%);pointer-events:none}
+#notice>span{display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 16px 4px 6px;border-radius:19px;background:#fff;color:#241a33;font:600 15px/1.15 Lexend,system-ui,sans-serif;box-shadow:0 3px 12px #0005;animation:notice 3.8s both}#notice .knob{width:30px;height:30px;flex:none}
+@keyframes notice{0%{opacity:0;translate:0 -8px}8%,92%{opacity:1;translate:0}100%{opacity:0}}
+/* The friend met, on the win dialog. */
+.met{display:flex;align-items:center;gap:14px;margin:0 0 16px;text-align:left}.met:empty{display:none}
+.met .pic{width:92px;flex:none}.met .pic svg{width:72px;margin:8px 0}.end .met p{margin:0}.met b{display:block;font:var(--title);font-size:21px;line-height:1.15}
+@media(max-width:380px){.bank{gap:8px}.bank h2{font-size:20px}.bank span{padding-inline:9px}}
+@media(prefers-reduced-motion:reduce){#notice>span{animation:none}}
+/* Home on a phone held sideways: the two games side by side. */
+@media(max-height:480px) and (min-width:560px){#home{grid-template-columns:repeat(2,minmax(0,360px));gap:10px 16px;padding:10px 16px}#home>:not(.mode){grid-column:1/-1}#home h1{font-size:50px}#home .snail{width:64px;margin:0}#home>p{margin:0}#home .mode{width:100%}}
+@media(max-height:480px){#end>div:has(.met:not(:empty)){width:min(100%,460px);padding:16px 22px}#end>div:has(.met:not(:empty)) .stars{font-size:40px}#end>div:has(.met:not(:empty)) p{margin-bottom:10px}.met{justify-content:center;margin-bottom:12px}.met .pic{width:80px}.met .pic svg{width:60px}}

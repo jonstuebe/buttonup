@@ -1,6 +1,7 @@
 namespace count
 
-// The whole game: rules, scoring, tile odds, undo, saves, and which paths the board shows.
+// The whole game: rules, scoring, tile odds, undo, saves, and which paths the board shows. Challenge plays by
+// the same rules, with what differs in levels.blood.
 
 pub const SIDE: u64 = 6
 pub const CELLS: u64 = 36
@@ -20,8 +21,10 @@ pub const SNIP: u64 = 1
 pub const SWITCH: u64 = 2
 pub const POWERS: u64 = 3
 pub const STEP: u64 = 300
+/// No count in a real save comes near this. Sums with more could overflow.
+priv const MOST: u64 = 2147483648
 
-/// A numbered tile. A `value` of 0 is an empty cell.
+/// A numbered tile. A `value` of 0 is an empty cell, and `STONE` is a spot that can't be used.
 @derive(Copy, Eq, Show, std.Json)
 pub struct Tile {
     pub value: u64
@@ -46,6 +49,13 @@ pub struct Table {
     pub used: Vec<u64> = Vec.filled<u64>(POWERS, 0)
     /// The numbers still to be dealt this round. Saves from before the bag start a new round.
     pub bag: Vec<u64> = []
+    /// The level, or 0 in Classic. Saves from before Challenge have none of these four.
+    pub level: u64 = 0
+    /// How many tiles the player has placed, and how many paths they cleared that count for the goal.
+    pub placed: u64 = 0
+    pub hits: u64 = 0
+    /// How many tiles the level started with. Theirs are the lowest ids.
+    pub first: u64 = 0
 }
 
 /// A lit path, from its lowest number to its highest.
@@ -104,6 +114,22 @@ pub struct Look {
     /// The power-up that comes next, and how far along it is, in percent.
     pub next: u64
     pub toward: u64
+    /// The level, or 0 in Classic, where the rest of these mean nothing.
+    pub level: u64
+    pub levels: u64
+    pub side: u64
+    pub ready: u64
+    /// The goal's path length, or 0 to clear the starting tiles; how much of the goal there is; and how much is done.
+    pub length: u64
+    pub goal: u64
+    pub done: u64
+    pub spare: u64
+    pub placed: u64
+    /// The most buttons that still earn three stars, and two.
+    pub three: u64
+    pub two: u64
+    pub won: bool
+    pub stars: u64
 }
 
 @derive(Copy)
@@ -123,8 +149,28 @@ pub fn top(clears: u64) -> u64 {
 /// 30, 70, 130, 210, 310, 430, 570: each extra tile adds 20 more than the one before it.
 pub fn points(length: u64) -> u64 { if length < READY { 0 } else { (length * length - 3 * length + 3) * 10 } }
 
+/// The highest number dealt now.
+pub fn highest(t: Table) -> u64 { if t.level > 0 { level(t.level).top } else { top(t.clears) } }
+
+/// The shortest path that lights up.
+pub fn shortest(t: Table) -> u64 { if t.level > 0 { level(t.level).ready } else { READY } }
+
 pub fn deal(seed: u64) -> Table {
-    let t = Table {
+    let t = bare(seed)
+    fill_tray(mut t, TRAY)
+    t
+}
+
+pub fn fill_tray(mut t: Table, slots: u64) {
+    for _ in 0..slots {
+        let tile = draw(mut t)
+        t.tray.push(tile)
+    }
+}
+
+/// An empty board and an empty tray.
+pub fn bare(seed: u64) -> Table {
+    Table {
         seed: seed % 2147483648
         next_id: 1
         cells: Vec.filled<Tile>(CELLS, NO_TILE)
@@ -136,11 +182,6 @@ pub fn deal(seed: u64) -> Table {
         used: Vec.filled<u64>(POWERS, 0)
         bag: []
     }
-    for _ in 0..TRAY {
-        let tile = draw(mut t)
-        t.tray.push(tile)
-    }
-    t
 }
 
 /// Takes a number from the bag, which holds each number twice per round, so none floods the game or stays
@@ -149,7 +190,7 @@ pub fn deal(seed: u64) -> Table {
 priv fn draw(mut t: Table) -> Tile {
     let fits = waiting(t)
     if fits.is_empty() {
-        for _ in 0..2 { for v in 1..=top(t.clears) { t.bag.push(v) } }
+        for _ in 0..2 { for v in 1..=highest(t) { t.bag.push(v) } }
         fits = waiting(t)
     }
     t.seed = (t.seed * 1103515245 + 12345) % 2147483648
@@ -240,11 +281,13 @@ priv fn path_through(cells: [Tile], l: Lengths, at: u64) -> Vec<u64> {
 pub fn lit(t: Table) -> Vec<Path> {
     let out: Vec<Path> = []
     let cells = t.cells.clone()
+    for c in mut cells { if c.value == STONE { c = NO_TILE } }
+    let ready = shortest(t)
     let first = t.via
     loop {
         let l = lengths(cells)
         let start = CELLS
-        let most = READY - 1
+        let most = ready - 1
         for at in 0..CELLS {
             if cells[at].value == 0 { continue }
             let n = l.below[at] + l.above[at] - 1
@@ -254,7 +297,7 @@ pub fn lit(t: Table) -> Vec<Path> {
             }
         }
         if start == CELLS { break }
-        if first < CELLS && cells[first].value > 0 && l.below[first] + l.above[first] > READY { start = first }
+        if first < CELLS && cells[first].value > 0 && l.below[first] + l.above[first] > ready { start = first }
         first = CELLS
         let path = path_through(cells, l, start)
         for at in path { cells[at] = NO_TILE }
@@ -301,7 +344,10 @@ pub fn full(t: Table) -> bool {
 }
 
 /// A full board still has a move while a path is lit, or a power-up can change the board.
-pub fn over(t: Table) -> bool { full(t) && lit(t).is_empty() && left(t, SNIP) == 0 && left(t, SWITCH) == 0 }
+pub fn over(t: Table) -> bool {
+    if t.level > 0 { return lost(t) }
+    full(t) && lit(t).is_empty() && left(t, SNIP) == 0 && left(t, SWITCH) == 0
+}
 
 /// The score that earns the `n`th power-up: 300, 900, 1800, 3000 and so on.
 pub fn price(n: u64) -> u64 { STEP * n * (n + 1) / 2 }
@@ -313,9 +359,9 @@ pub fn earned(score: u64) -> u64 {
     n
 }
 
-/// How many of a power-up the score has earned and the player hasn't used.
+/// How many of a power-up the player has and hasn't used: what the score has earned, or what the level gives.
 pub fn left(t: Table, power: u64) -> u64 {
-    let all = (earned(t.score) + POWERS - 1 - power) / POWERS
+    let all = if t.level > 0 { level(t.level).kit[power] } else { (earned(t.score) + POWERS - 1 - power) / POWERS }
     if all > t.used[power] { all - t.used[power] } else { 0 }
 }
 
@@ -323,17 +369,17 @@ pub fn left(t: Table, power: u64) -> u64 {
 /// `FRESH` deals a new tray. `SNIP` takes the tile at `a` off the board, for no points.
 /// `SWITCH` swaps the tile at `a` with the tile or empty cell at `b`.
 pub fn power(mut t: Table, which: u64, a: u64, b: u64) -> bool {
-    if which >= POWERS || left(t, which) == 0 { return false }
+    if which >= POWERS || left(t, which) == 0 || won(t) { return false }
     if which == FRESH {
-        for slot in 0..TRAY {
+        for slot in 0..t.tray.len() {
             let tile = draw(mut t)
             t.tray[slot] = tile
         }
     } else {
-        if a >= CELLS || t.cells[a].value == 0 { return false }
+        if a >= CELLS || t.cells[a].value == 0 || t.cells[a].value == STONE { return false }
         let other = NO_TILE
         if which == SWITCH {
-            if b >= CELLS || t.cells[b].value == t.cells[a].value { return false }
+            if b >= CELLS || t.cells[b].value == t.cells[a].value || t.cells[b].value == STONE { return false }
             other = t.cells[b]
             t.cells[b] = t.cells[a]
         }
@@ -346,44 +392,66 @@ pub fn power(mut t: Table, which: u64, a: u64, b: u64) -> bool {
 
 /// Puts tray tile `slot` into an empty cell and deals a new one in its place. Returns whether that was allowed.
 pub fn place(mut t: Table, slot: u64, at: u64) -> bool {
-    if slot >= TRAY || at >= CELLS { return false }
+    if slot >= t.tray.len() || at >= CELLS { return false }
     if t.cells[at].value > 0 { return false }
+    if t.level > 0 && (spare(t) == 0 || won(t)) { return false }
     t.cells[at] = t.tray[slot]
     let fresh = draw(mut t)
     t.tray[slot] = fresh
+    t.placed += 1
     t.via = CELLS
     true
 }
 
 /// Clears the lit path under the tap, or lights the branch that was tapped.
 pub fn tap(mut t: Table, at: u64) -> Tap {
-    if at >= CELLS || t.cells[at].value == 0 { return .Nothing }
+    if at >= CELLS || t.cells[at].value == 0 || t.cells[at].value == STONE || won(t) { return .Nothing }
     for p in lit(t) {
         if !p.cells.contains(at) { continue }
         for c in p.cells { t.cells[c] = NO_TILE }
         t.score += p.points
         t.clears += 1
+        if t.level > 0 && level(t.level).length > 0 && p.cells.len() >= level(t.level).length { t.hits += 1 }
         t.longest = std.num.max(t.longest, p.cells.len())
         t.via = CELLS
         return .Cleared
     }
     let l = lengths(t.cells)
-    if l.below[at] + l.above[at] - 1 < READY { return .Nothing }
+    if l.below[at] + l.above[at] - 1 < shortest(t) { return .Nothing }
     t.via = at
     .Switched
 }
 
 pub fn Game.new(seed: u64, best: u64) -> Game { Game { table: deal(seed), past: [], undos: UNDOS, best: best } }
 
+/// Level `n`, from its start.
+pub fn Game.level(n: u64) -> Game {
+    Game { table: set_out(std.num.clamp(n, 1, LEVELS)), past: [], undos: UNDOS, best: 0 }
+}
+
 /// Starts over, keeping the best score.
 pub fn Game.restart(mut g: Game, seed: u64) { g = Game.new(seed, std.num.max(g.best, g.table.score)) }
 
-/// Picks up a stored game, or starts a new one if the text isn't a playable save.
+/// Picks up a stored game, or starts a new one with the save's best score if the text isn't a playable save.
 pub fn Game.resume(seed: u64, save: str) -> Game {
-    let g = try { std.json.decode<Game>(save)? } catch { std.json.Bad { .. } => return Game.new(seed, 0) }
-    if !sound(g.table) { return Game.new(seed, g.best) }
-    for t in g.past { if !sound(t) { return Game.new(seed, g.best) } }
+    let g = try { std.json.decode<Game>(save)? } catch { std.json.Bad { .. } => return Game.new(seed, rescue(save)) }
+    if !sound(g.table) { return Game.new(seed, rescue(save)) }
+    for t in g.past { if t.level != g.table.level || !sound(t) { return Game.new(seed, rescue(save)) } }
     g
+}
+
+/// The best score in a save that can't be played, as far as it can be read. A level's score isn't one.
+priv fn rescue(save: str) -> u64 {
+    let all = std.json.Cursor.new(save)
+    let best = count_in(all, "best")
+    let table = try { all.field("table")? } catch { std.json.Bad { .. } => return best }
+    if count_in(table, "level") > 0 { best } else { std.num.max(best, count_in(table, "score")) }
+}
+
+/// The number under `key`, or 0 if it's missing or can't be right.
+priv fn count_in(c: std.json.Cursor, key: str) -> u64 {
+    let n = try { c.field(key)?.as_u64()? } catch { std.json.Bad { .. } => 0 }
+    if n < MOST { n } else { 0 }
 }
 
 priv fn remember(mut g: Game, move before: Table) {
@@ -452,7 +520,7 @@ pub fn Game.look(g: Game) -> Look {
         record: g.table.score > g.best
         clears: g.table.clears
         longest: g.table.longest
-        top: top(g.table.clears)
+        top: highest(g.table)
         undos: g.undos
         can_undo: g.undos > 0 && !g.past.is_empty()
         full: full(g.table)
@@ -460,14 +528,48 @@ pub fn Game.look(g: Game) -> Look {
         due: move due
         next: n % POWERS
         toward: (g.table.score - price(n)) * 100 / (price(n + 1) - price(n))
+        level: g.table.level
+        levels: LEVELS
+        side: level(g.table.level).side
+        ready: shortest(g.table)
+        length: level(g.table.level).length
+        goal: goal(g.table)
+        done: done(g.table)
+        spare: spare(g.table)
+        placed: g.table.placed
+        three: level(g.table.level).three
+        two: level(g.table.level).two
+        won: won(g.table)
+        stars: stars(g.table)
     }
 }
 
 /// Whether a loaded table has the shape the rules rely on.
 priv fn sound(t: Table) -> bool {
-    if t.cells.len() != CELLS || t.tray.len() != TRAY || t.seed >= 2147483648 || t.via > CELLS || t.used.len() != POWERS { return false }
-    for c in t.cells { if c.value > TOP { return false } }
+    if t.level > LEVELS { return false }
+    let slots = if t.level > 0 { level(t.level).tray } else { TRAY }
+    if t.cells.len() != CELLS || t.tray.len() != slots || t.seed >= 2147483648 || t.via > CELLS || t.used.len() != POWERS { return false }
+    for c in t.cells { if c.value > TOP && (c.value != STONE || t.level == 0) { return false } }
+    for n in [t.next_id, t.score, t.clears, t.placed, t.hits] { if n >= MOST { return false } }
+    if t.level > 0 && !sound_level(t) { return false }
+    if t.level == 0 && (t.hits > 0 || t.first > 0) { return false }
     for v in t.bag { if v == 0 || v > TOP { return false } }
     for tile in t.tray { if tile.value == 0 || tile.value > TOP { return false } }
+    true
+}
+
+/// Whether a level's table could have come from playing that level. Its goal counts starting tiles by their ids.
+priv fn sound_level(t: Table) -> bool {
+    let start = set_out(t.level)
+    if t.first != start.first || t.hits > level(t.level).count { return false }
+    let seen = Set.new<u64>()
+    for i in 0..CELLS {
+        let c = t.cells[i]
+        if (c.value == STONE) != (start.cells[i].value == STONE) { return false }
+        if c.value == 0 || c.value == STONE {
+            if c.id != 0 { return false }
+        } else if c.id == 0 || c.id >= t.next_id || !seen.insert(c.id) { return false }
+    }
+    for tile in t.tray { if tile.id <= t.first || tile.id >= t.next_id || !seen.insert(tile.id) { return false } }
     true
 }

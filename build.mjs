@@ -13,8 +13,10 @@ const wasm = fs.readFileSync(`${out}/count.wasm`);
 const web = name => fs.readFileSync(`${root}/web/${name}`, 'utf8');
 let page = web('index.html');
 for (const [mark, text] of [
-	['<link rel="stylesheet" href="themes.css">', `<style>\n${web('themes.css')}</style>`],
-	['<script src="themes.js"></script>', `<script>\n${web('themes.js')}</script>`],
+	['<link rel="stylesheet" href="forest.css">', `<style>\n${web('forest.css')}</style>`],
+	['<link rel="stylesheet" href="guide.css">', `<style>\n${web('guide.css')}</style>`],
+	['<script src="forest.js"></script>', `<script>\n${web('forest.js')}</script>`],
+	['<script src="guide.js"></script>', `<script>\n${web('guide.js')}</script>`],
 	['"__WASM__"', JSON.stringify(wasm.toString('base64'))],
 ]) {
 	if (page.split(mark).length !== 2) throw new Error(`web/index.html needs exactly one ${mark}`);
@@ -24,7 +26,7 @@ fs.writeFileSync(`${out}/index.html`, page);
 // The website is the same page with its own description, icons, link preview and fonts, beside the files in
 // site/. A service worker keeps a copy of it all for playing offline.
 const meta = /<meta name="claude:search"[^>]*>/, url = 'https://buttonup.jonstuebe.com/';
-const about = 'A cozy number puzzle. Place numbered buttons so neighbors count up, then clear the longest path you dare to grow. Five themes, free to play.';
+const about = 'A cozy number puzzle. Place numbered buttons so neighbors count up, then clear the longest path you dare to grow. Play on and on, or follow the trail of levels. Free to play.';
 if (!meta.test(page)) throw new Error('web/index.html has lost its claude:search tag');
 fs.rmSync(`${root}/public`, { recursive: true, force: true });
 fs.cpSync(`${root}/site`, `${root}/public`, { recursive: true });

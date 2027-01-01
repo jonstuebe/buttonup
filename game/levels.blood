@@ -1,0 +1,196 @@
+namespace count
+
+// Challenge's levels. Each has one goal, a limited number of buttons, and the same deal every time.
+
+/// Stone: a spot on the board that nothing grows on. Boards smaller than six are six wide with stone around.
+pub const STONE: u64 = 99
+pub const LEVELS: u64 = 30
+
+@derive(Eq, Show)
+pub struct Level {
+    /// The board is `side` by `side`, in the top left of the six by six cells.
+    pub side: u64 = SIDE
+    pub tray: u64 = TRAY
+    /// The shortest path that lights up.
+    pub ready: u64 = READY
+    /// The highest number dealt.
+    pub top: u64 = FIRST_TOP
+    /// The goal: clear `count` paths of at least `length`. A `length` of 0 is to clear away every button
+    /// that was there at the start.
+    pub count: u64 = 3
+    pub length: u64 = 3
+    /// How many buttons there are to place, and the most that still earn three stars and two.
+    pub buttons: u64
+    pub three: u64
+    pub two: u64
+    /// How many of each power-up there are.
+    pub kit: [u64; 3] = [0, 0, 0]
+    pub seed: u64 = 0
+    /// What is on the board at the start, row by row: a number, `#` for stone, `.` for empty.
+    pub board: str = ""
+}
+
+/// Level `n`, from 1. Run `node sim.mjs levels` after changing one: it says how often bots pass each.
+pub fn level(n: u64) -> Level {
+    let l = describe(n)
+    l.seed = n * 7919
+    l
+}
+
+/// What sets each level apart. The rest is as in Classic.
+priv fn describe(n: u64) -> Level {
+    match n {
+        2 => Level { count: 2, length: 5, buttons: 22, three: 11, two: 15 }
+        3 => Level { count: 2, length: 6, buttons: 26, three: 15, two: 20, kit: [1, 0, 0] }
+        4 => Level {
+            length: 0, buttons: 40, three: 20, two: 28, kit: [0, 1, 0]
+            board: "2..5.1/....../.6..3./....../4..1.6/..3..."
+        }
+        5 => Level { length: 6, top: 7, buttons: 36, three: 23, two: 29, kit: [1, 1, 0] }
+        6 => Level { side: 5, count: 5, buttons: 24, three: 16, two: 19 }
+        7 => Level { side: 5, top: 7, count: 2, length: 7, buttons: 28, three: 15, two: 21, kit: [0, 0, 1] }
+        8 => Level { tray: 2, top: 7, length: 6, buttons: 34, three: 21, two: 27, kit: [1, 0, 0] }
+        9 => Level {
+            ready: 4, top: 8, count: 4, length: 5, buttons: 36, three: 28, two: 32, kit: [0, 1, 1]
+            board: "....../.#..#./....../....../.#..#./......"
+        }
+        10 => Level { side: 5, top: 9, count: 2, length: 9, buttons: 36, three: 22, two: 29, kit: [1, 1, 1] }
+
+        // Two buttons to pick from, and then just one.
+        11 => Level { tray: 2, length: 4, buttons: 24, three: 16, two: 19 }
+        12 => Level { tray: 2, count: 6, length: 4, buttons: 39, three: 29, two: 34, kit: [1, 0, 0] }
+        13 => Level { tray: 2, side: 5, length: 5, buttons: 24, three: 17, two: 20, kit: [0, 1, 0] }
+        14 => Level { tray: 2, top: 8, count: 2, length: 8, buttons: 34, three: 26, two: 30, kit: [1, 0, 1] }
+        15 => Level { tray: 1, count: 4, length: 5, buttons: 35, three: 31, two: 33, kit: [1, 0, 0] }
+
+        // Paths need four to light.
+        16 => Level { ready: 4, length: 4, buttons: 20, three: 16, two: 18 }
+        17 => Level { ready: 4, side: 5, count: 5, length: 4, buttons: 34, three: 26, two: 30, kit: [0, 1, 0] }
+        18 => Level { ready: 4, top: 9, count: 6, length: 4, buttons: 34, three: 31, two: 32, kit: [0, 0, 1] }
+        19 => Level { ready: 4, tray: 2, count: 4, length: 6, buttons: 32, three: 28, two: 30, kit: [1, 0, 0] }
+        20 => Level { ready: 4, top: 8, length: 8, buttons: 32, three: 28, two: 30, kit: [1, 0, 1] }
+
+        // Stone, and buttons that are already there.
+        21 => Level {
+            count: 4, length: 4, buttons: 28, three: 21, two: 24
+            board: "..#.../..#.../....../....../...#../...#.."
+        }
+        22 => Level {
+            length: 0, buttons: 61, three: 24, two: 41, kit: [0, 1, 0]
+            board: "1.#..4/..#.2./5....3/2....6/.4.#../3..#.1"
+        }
+        23 => Level {
+            top: 7, length: 6, buttons: 36, three: 26, two: 31, kit: [1, 0, 1]
+            board: "..#.../....../.....#/#...../....../...#.."
+        }
+        24 => Level {
+            side: 5, length: 0, buttons: 24, three: 18, two: 21, kit: [0, 1, 1]
+            board: "1.4.6./.3.2../5...1./.6.4../2.5.3./......"
+        }
+        25 => Level {
+            count: 4, length: 6, buttons: 32, three: 28, two: 30, kit: [0, 1, 0]
+            board: "1....6/..#.../1....6/6....1/...#../6....1"
+        }
+
+        // A little of everything.
+        26 => Level {
+            ready: 4, count: 4, length: 4, buttons: 34, three: 21, two: 27
+            board: "#.3..#/....../2....5/5....2/....../#..3.#"
+        }
+        27 => Level {
+            tray: 2, length: 0, buttons: 51, three: 27, two: 38, kit: [1, 1, 0]
+            board: "#1..6#/....../5.#..2/2..#.5/....../#6..1#"
+        }
+        28 => Level { side: 4, length: 5, buttons: 29, three: 19, two: 24, kit: [1, 1, 1] }
+        29 => Level {
+            tray: 1, ready: 4, count: 4, length: 4, buttons: 26, three: 21, two: 23, kit: [1, 1, 1]
+            board: "....../.#..../....#./.#..../....#./......"
+        }
+        // The board is a big button, with four holes in the middle.
+        30 => Level {
+            top: 9, count: 2, length: 9, buttons: 55, three: 29, two: 41, kit: [3, 3, 3]
+            board: "....../....../..##../..##../....../......"
+        }
+        _ => Level { buttons: 18, three: 10, two: 13 }
+    }
+}
+
+/// Sets out level `n`.
+pub fn set_out(n: u64) -> Table {
+    let l = level(n)
+    let t = bare(l.seed)
+    t.level = n
+    let at: u64 = 0
+    for i in 0..l.board.len() {
+        let c = l.board.byte(i)
+        if c == '/' { continue }
+        if c == '#' { t.cells[at] = Tile { value: STONE, id: 0 } }
+        if c >= '1' && c <= '9' {
+            t.cells[at] = Tile { value: (c - '0').to_u64(), id: t.next_id }
+            t.next_id += 1
+            t.first += 1
+        }
+        at += 1
+    }
+    for i in 0..CELLS { if i % SIDE >= l.side || i / SIDE >= l.side { t.cells[i] = Tile { value: STONE, id: 0 } } }
+    fill_tray(mut t, l.tray)
+    t
+}
+
+/// How much of the goal there is, in paths or starting buttons.
+pub fn goal(t: Table) -> u64 {
+    let l = level(t.level)
+    if l.length == 0 { t.first } else { l.count }
+}
+
+/// How much of the goal is done.
+pub fn done(t: Table) -> u64 {
+    let l = level(t.level)
+    if l.length > 0 { return std.num.min(t.hits, l.count) }
+    let still: u64 = 0
+    for c in t.cells { if c.id >= 1 && c.id <= t.first { still += 1 } }
+    if t.first > still { t.first - still } else { 0 }
+}
+
+pub fn won(t: Table) -> bool { t.level > 0 && done(t) == goal(t) }
+
+/// How many buttons are left to place.
+pub fn spare(t: Table) -> u64 {
+    let all = level(t.level).buttons
+    if all > t.placed { all - t.placed } else { 0 }
+}
+
+/// One star for passing, and up to three for using few buttons. 0 until the level is won.
+pub fn stars(t: Table) -> u64 {
+    if !won(t) { return 0 }
+    let l = level(t.level)
+    if t.placed <= l.three { 3 } else if t.placed <= l.two { 2 } else { 1 }
+}
+
+/// Whether the level is lost: nothing that's left to do could reach the goal.
+pub fn lost(t: Table) -> bool {
+    if won(t) { return false }
+    let l = level(t.level)
+    // With buttons to come, a switch always might. Without, a path needs that many different numbers.
+    if left(t, SWITCH) > 0 && (spare(t) > 0 || numbers(t) >= std.num.max(l.length, l.ready)) { return false }
+    // The branch the player picked can hide a longer path that they could still go back to. Without it, the
+    // longest path on the board is always lit, so no other choice could light a longer one.
+    let free = t.clone()
+    free.via = CELLS
+    let paths = lit(free)
+    if spare(t) > 0 { return full(t) && paths.is_empty() && left(t, SNIP) == 0 }
+    if l.length == 0 && left(t, SNIP) > 0 { return false }
+    for p in paths { if p.cells.len() >= l.length { return false } }
+    true
+}
+
+/// How many different numbers are on the board.
+priv fn numbers(t: Table) -> u64 {
+    let n: u64 = 0
+    for v in 1..=TOP {
+        let here = false
+        for c in t.cells { if c.value == v { here = true } }
+        if here { n += 1 }
+    }
+    n
+}

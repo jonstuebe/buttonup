@@ -409,3 +409,43 @@ test "a save from before the bag still resumes and deals on" {
     assert back.best == 70
     assert back.place(0, 0)
 }
+
+test "a Classic save with parts of a level starts fresh" {
+    let g = Game.new(5, 70)
+    let stone = g.clone()
+    stone.table.cells[0] = Tile { value: STONE, id: 0 }
+    assert Game.resume(9, std.json.encode(stone)) == Game.new(9, 70)
+    let hits = g.clone()
+    hits.table.hits = 1
+    assert Game.resume(9, std.json.encode(hits)) == Game.new(9, 70)
+    let first = g.clone()
+    first.table.first = 1
+    assert Game.resume(9, std.json.encode(first)) == Game.new(9, 70)
+}
+
+test "a save that can't be played still gives its best score" {
+    let g = Game.new(5, 23280)
+    g.table.score = 510
+    let good = std.json.encode(g)
+    assert Game.resume(9, good) == g
+    let bad = good.replace("\"undos\":3", "\"undos\":-1")
+    assert bad != good
+    assert Game.resume(9, bad) == Game.new(9, 23280)
+    let none = good.replace("\"undos\":3,", "")
+    assert none != good
+    assert Game.resume(9, none) == Game.new(9, 23280)
+    // The score is the best there is when it's higher, or when the best can't be read.
+    assert Game.resume(9, bad.replace("23280", "20")) == Game.new(9, 510)
+    assert Game.resume(9, good.replace("23280", "-1")) == Game.new(9, 510)
+    assert Game.resume(9, good[0..good.len() - 8]) == Game.new(9, 510)
+    assert Game.resume(9, bad.replace("510", "null")) == Game.new(9, 23280)
+    assert Game.resume(9, "{\"table\":7,\"best\":23280}") == Game.new(9, 23280)
+    let unsound = g.clone()
+    unsound.table.bag = [10]
+    assert Game.resume(9, std.json.encode(unsound)) == Game.new(9, 23280)
+    unsound.best = 20
+    assert Game.resume(9, std.json.encode(unsound)) == Game.new(9, 510)
+    for junk in ["", "junk", "7", "[]", "{}", "{\"best\":\"x\"}", "{\"best\":18446744073709551615}"] {
+        assert Game.resume(9, junk) == Game.new(9, 0)
+    }
+}
