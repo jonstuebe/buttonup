@@ -2,8 +2,10 @@
 const {FOREST,SNAIL,trail}=(()=>{
 const all=(n,f)=>Array.from({length:n},(_,i)=>f(i));
 const svg=(w,h,s)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}</svg>`;
-// Where forest.css keeps a texture.
-const art=name=>getComputedStyle(document.documentElement).getPropertyValue('--'+name).trim().replace(/^url\(["']?|["']?\)$/g,'');
+// The textures drawn inside SVG, each written out in full because the build looks for these names. Don't read them back
+// from forest.css: Safari returns url() with backslashes in it, and no such file exists.
+const ART={pine1:'textures/pine1.webp',pine2:'textures/pine2.webp',pine3:'textures/pine3.webp',moss:'textures/moss.webp',dirt:'textures/dirt.webp'};
+const art=name=>ART[name];
 // A texture as an SVG fill called `name`, `size` across.
 const weave=(name,size)=>`<pattern id="${name}" width="${size}" height="${size}" patternUnits="userSpaceOnUse"><image width="${size}" height="${size}" href="${art(name)}"/></pattern>`;
 // One of three pines, 1 the darkest, `w` across with its foot at (x, b). The forest below holds the pictures.
