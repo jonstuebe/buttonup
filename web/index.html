@@ -2,11 +2,15 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Button Up</title>
 <meta name="claude:search" content="A cozy number puzzle game. Place numbered buttons so neighbors count up in order, like 3-4-5-6; links join them, and a path of three or more lights up to clear with a tap. Set in a forest of button mushrooms. Classic goes on for as long as you can; Challenge is a trail of levels with a goal each. Similar in spirit to number tile, merge, sorting and casual grid games.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#16443f">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Caprasimo&family=Lexend:wght@400;600&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
+/* How far the notch, the home bar and the rounded sides reach in. The forest goes under them; nothing to read or tap does. */
+:root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sx:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
+/* iOS colors its own bars with this. */
+html{background:#16443f}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{margin:0;color:#241a33;color-scheme:light;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -18,7 +22,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .decor{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
 /* The game always fills the screen exactly. The board takes the space the rest leaves, so nothing scrolls. */
 #game{height:100vh;height:100dvh;touch-action:pinch-zoom}
-main{--w:min(calc(100vw - 32px),600px);width:var(--w);height:100%;margin:auto;padding:var(--head,14px) 0 12px;display:grid;gap:9px;align-content:space-evenly;grid-template-columns:100%;grid-template-rows:auto auto minmax(0,var(--w)) auto auto auto;grid-template-areas:"head" "tape" "stage" "msg" "tray" "acts";font:var(--body);color:var(--ink)}
+main{--w:min(calc(100vw - 32px - 2*var(--sx)),600px);width:var(--w);height:100%;margin:auto;padding:calc(var(--head,14px) + var(--st)) 0 max(12px,var(--sb));display:grid;gap:9px;align-content:space-evenly;grid-template-columns:100%;grid-template-rows:auto auto minmax(0,var(--w)) auto auto auto;grid-template-areas:"head" "tape" "stage" "msg" "tray" "acts";font:var(--body);color:var(--ink)}
 .stage{grid-area:stage;z-index:2;display:grid;place-items:center;container-type:size}
 .head{grid-area:head}.tape{grid-area:tape}.msg{grid-area:msg}.tray{grid-area:tray}main>.acts{grid-area:acts}
 .tape .joins{animation:joins 1s 2}@keyframes joins{50%{transform:scale(1.5)}}
@@ -78,13 +82,13 @@ main>.acts{flex-wrap:nowrap}
 .arming .btn{cursor:pointer}.arming .from .btn{scale:1.14;box-shadow:0 0 0 3px var(--tagi),0 0 0 7px var(--tag)}
 @media(max-width:380px){#game .head{gap:10px}#game .head h1{font-size:23px}.num b{font-size:19px}}
 @media(max-height:700px){
- main{gap:6px;padding-bottom:8px}.msg{margin:0;min-height:21px}
+ main{gap:6px;padding-bottom:max(8px,var(--sb))}.msg{margin:0;min-height:21px}
  .world{--head:12px}
  #game .tray .cell{width:58px;height:58px}.tray{padding-block:5px}
 }
 /* Wider than tall: the board on the left, everything else beside it. */
 @media(min-aspect-ratio:1/1) and (min-width:560px){
- main{--side:312px;--gap:clamp(16px,3vw,40px);--w:min(calc(100vw - var(--side) - var(--gap) - 32px),calc(100dvh - var(--head) - 24px),720px);width:calc(var(--w) + var(--gap) + var(--side));gap:clamp(6px,2dvh,16px) var(--gap);align-content:center;grid-template-columns:var(--w) var(--side);grid-template-rows:minmax(0,1fr) auto auto auto auto auto minmax(0,1fr);grid-template-areas:"stage ." "stage head" "stage tape" "stage tray" "stage msg" "stage acts" "stage ."}
+ main{--side:312px;--gap:clamp(16px,3vw,40px);--w:min(calc(100vw - var(--side) - var(--gap) - 32px - 2*var(--sx)),calc(100dvh - var(--head) - 24px - var(--st) - var(--sb)),720px);width:calc(var(--w) + var(--gap) + var(--side));gap:clamp(6px,2dvh,16px) var(--gap);align-content:center;grid-template-columns:var(--w) var(--side);grid-template-rows:minmax(0,1fr) auto auto auto auto auto minmax(0,1fr);grid-template-areas:"stage ." "stage head" "stage tape" "stage tray" "stage msg" "stage acts" "stage ."}
  .head{flex-wrap:wrap;gap:8px 24px}#game .head h1{flex:1 0 60%;font-size:38px}.num{text-align:left}
  .tray{justify-self:stretch;justify-content:space-around}.msg{margin:0}main>.acts,.msg{width:100%}#game main>.acts{gap:8px}#game main>.acts .pill:not(.gear){padding-inline:12px;white-space:nowrap}
 }
@@ -111,7 +115,7 @@ main>.acts{flex-wrap:nowrap}
 .kit i{display:grid;place-items:center;width:34px;height:34px;border-radius:17px;background:var(--c);color:var(--i)}.kit svg{width:20px;height:20px}
 .wide:disabled{opacity:.45;cursor:default}
 .wide{display:block;width:100%;min-height:46px;margin-top:14px;border-radius:23px;background:#eeeaf3}
-.toast{position:fixed;z-index:40;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;width:max-content;max-width:calc(100vw - 20px);padding:5px 5px 5px 16px;border-radius:27px;background:#fff;color:#241a33;font:600 15px/1.2 Lexend,system-ui,sans-serif;box-shadow:0 4px 18px #0006;animation:drop .3s ease-out}
+.toast{position:fixed;z-index:40;top:calc(10px + var(--st));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;width:max-content;max-width:calc(100vw - 20px);padding:5px 5px 5px 16px;border-radius:27px;background:#fff;color:#241a33;font:600 15px/1.2 Lexend,system-ui,sans-serif;box-shadow:0 4px 18px #0006;animation:drop .3s ease-out}
 @keyframes drop{from{transform:translate(-50%,-80px)}}
 .toast button{min-height:44px;min-width:44px;border-radius:22px}.toast .yes{margin-left:8px;padding:0 16px;background:#241a33;color:#fff}.toast .no-thanks{font-size:24px}
 @media(max-width:380px){#help li{grid-template-columns:150px minmax(0,1fr);gap:10px}#help .peek .board{width:138px}#help .peek .sew,#help .peek .grid{width:126px!important;height:42px!important}}

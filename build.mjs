@@ -41,6 +41,7 @@ const site = page.replace(google, () => `<style>\n${web('fonts.css')}</style>`).
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Button Up">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta property="og:title" content="Button Up">
 <meta property="og:description" content="${about}">
 <meta property="og:type" content="website">

@@ -60,7 +60,7 @@ return (load,save,stars)=>{
   // In play a notice sits over the count or the goal, clear of the board. Elsewhere it's at the top.
   function spot(){
     const row=main.hidden||!$('end').hidden?null:($('goal').hidden?$('tape'):$('goal')).getBoundingClientRect(),el=note.firstChild;if(!el)return;
-    note.style.top=(row?Math.max(4,row.bottom+2-el.offsetHeight):10)+'px';note.style.left=(row?row.x+row.width/2:innerWidth/2)+'px';
+    note.style.top=row?Math.max(4,row.bottom+2-el.offsetHeight)+'px':'calc(10px + var(--st))';note.style.left=(row?row.x+row.width/2:innerWidth/2)+'px';
   }
   const seen=new MutationObserver(spot);for(const e of [main,$('end')])seen.observe(e,{attributes:true,attributeFilter:['hidden']});
   addEventListener('resize',spot);
