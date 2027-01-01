@@ -1,0 +1,234 @@
+namespace count
+
+/// A table with this board, six rows of six, and `next` first in the tray.
+/// Tiles get older from left to right, top to bottom.
+priv fn table(values: [u64], next: u64) -> Table {
+    let t = deal(1)
+    for i in 0..values.len() { t.cells[i] = Tile { value: values[i], id: if values[i] == 0 { 0 } else { i + 1 } } }
+    t.tray[0] = Tile { value: next, id: 99 }
+    t
+}
+
+priv fn values(t: Table) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for c in t.cells { out.push(c.value) }
+    out
+}
+
+test "three in a row of the count light up, two do not" {
+    let t = table([3, 4], 5)
+    assert lit(t).is_empty()
+    assert place(mut t, 0, 2)
+    let paths = lit(t)
+    assert paths.len() == 1
+    assert paths[0].cells == [0, 1, 2]
+    assert paths[0].points == 30
+}
+
+test "a path bends, but not across corners, gaps or the board's edge" {
+    let bent = table([2, 3, 0, 0, 0, 0, 0, 4, 5], 1)
+    assert lit(bent)[0].cells == [0, 1, 7, 8]
+    let corner = table([2, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 4], 1)
+    assert lit(corner).is_empty()
+    let gap = table([2, 3, 5, 6], 1)
+    assert lit(gap).is_empty()
+    let edge = table([0, 0, 0, 0, 3, 4, 5], 1)
+    assert lit(edge).is_empty()
+}
+
+test "a path lists its tiles from low to high whichever way it runs" {
+    let t = table([5, 4, 3], 1)
+    assert lit(t)[0].cells == [2, 1, 0]
+}
+
+test "a tap clears the whole lit path and nothing else" {
+    let t = table([3, 4, 5, 9, 1], 1)
+    assert tap(mut t, 1) is .Cleared
+    assert values(t)[0..5] == [0, 0, 0, 9, 1]
+    assert t.score == 30
+    assert t.clears == 1
+    assert t.longest == 3
+    assert tap(mut t, 3) is .Nothing
+    assert tap(mut t, 0) is .Nothing
+    assert tap(mut t, 99) is .Nothing
+    assert t.score == 30
+}
+
+test "one long path beats the same tiles cleared as short ones" {
+    assert points(2) == 0
+    assert points(4) == 70
+    for n in 3..7 { assert points(n + 3) > points(n) + points(3) }
+}
+
+test "where paths fork the longest lights, and a tap on the other branch switches" {
+    // 3 4 5 6 along the top, with another 5 under the 4.
+    let t = table([3, 4, 5, 6, 0, 0, 0, 5], 1)
+    assert lit(t).len() == 1
+    assert lit(t)[0].cells == [0, 1, 2, 3]
+    assert tap(mut t, 7) is .Switched
+    assert t.score == 0
+    assert lit(t)[0].cells == [0, 1, 7]
+    assert tap(mut t, 7) is .Cleared
+    assert values(t)[0..8] == [0, 0, 5, 6, 0, 0, 0, 0]
+}
+
+test "placing a tile forgets the chosen branch" {
+    let t = table([3, 4, 5, 6, 0, 0, 0, 5], 1)
+    assert tap(mut t, 7) is .Switched
+    assert place(mut t, 0, 24)
+    assert lit(t)[0].cells == [0, 1, 2, 3]
+}
+
+test "an equal new branch leaves the lit path where it was" {
+    // The new 5 goes above the 4, so it comes first in board order but is the younger tile.
+    let t = table([0, 0, 0, 0, 0, 0, 3, 4, 5], 5)
+    assert place(mut t, 0, 1)
+    assert lit(t)[0].cells == [6, 7, 8]
+}
+
+test "two separate paths are both lit and share no tile" {
+    let t = table([1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 7, 8, 9], 1)
+    let paths = lit(t)
+    assert paths.len() == 2
+    assert paths[0].cells == [12, 13, 14, 15]
+    assert paths[1].cells == [0, 1, 2]
+}
+
+test "the look links every counting pair that is not on a lit path" {
+    let g = Game.new(1, 0)
+    g.table = table([3, 4, 5, 6, 0, 0, 0, 5, 0, 0, 0, 0, 1, 2], 1)
+    assert g.look().links == [Link { from: 1, to: 7 }, Link { from: 12, to: 13 }]
+}
+
+test "reach says how long a path a tray tile would join" {
+    let g = Game.new(1, 0)
+    let values = Vec.filled<u64>(CELLS, 0)
+    values[0] = 2
+    values[1] = 3
+    values[3] = 5
+    values[4] = 6
+    values[24] = 3
+    g.table = table(values, 4)
+    let r = g.look().reach[0].clone()
+    assert r[2] == 5
+    assert r[7] == 3
+    assert r[9] == 3
+    assert r[30] == 2
+    assert r[35] == 1
+    assert r[0] == 0
+    assert place(mut g.table, 0, 2)
+    assert lit(g.table)[0].cells.len() == 5
+}
+
+test "a tile only goes from the tray to an empty cell" {
+    let t = table([3], 4)
+    let before = t.clone()
+    assert !place(mut t, 0, 0)
+    assert !place(mut t, 0, CELLS)
+    assert !place(mut t, TRAY, 1)
+    assert t == before
+    assert place(mut t, 0, 1)
+    assert values(t)[1] == 4
+}
+
+test "a placed tile is replaced in its slot and the others stay" {
+    let t = deal(7)
+    let before = t.tray.clone()
+    assert place(mut t, 1, 0)
+    assert t.tray[0] == before[0]
+    assert t.tray[2] == before[2]
+    assert t.tray[1].id > before[2].id
+    assert t.tray[1].value >= 1 && t.tray[1].value <= FIRST_TOP
+}
+
+test "a slot keeps dealing new numbers" {
+    let t = deal(7)
+    let seen = Set.new<u64>()
+    for at in 0..20 {
+        assert place(mut t, 1, at)
+        let _ = seen.insert(t.tray[1].value)
+    }
+    assert seen.len() > 3
+}
+
+test "the game ends on a full board only when nothing is lit" {
+    let rows = Vec.filled<u64>(CELLS, 1)
+    for i in 6..12 { rows[i] = 5 }
+    rows[35] = 0
+    let t = table(rows, 1)
+    assert !over(t)
+    assert place(mut t, 0, 35)
+    assert over(t)
+    rows[0] = 3
+    rows[1] = 4
+    rows[35] = 1
+    let u = table(rows, 1)
+    assert lit(u)[0].cells == [0, 1, 7]
+    assert full(u)
+    assert !over(u)
+}
+
+test "7, 8 and 9 join the count as paths are cleared" {
+    let seen: Vec<u64> = []
+    for clears in [0u64, 5, 12, 22] {
+        let t = deal(3)
+        t.clears = clears
+        let most: u64 = 0
+        for _ in 0..500 { most = std.num.max(most, draw(mut t).value) }
+        assert most == top(clears)
+        seen.push(most)
+    }
+    assert seen == [6, 7, 8, 9]
+}
+
+test "undo takes back a placed tile or a clear, three times at most" {
+    let g = Game.new(5, 0)
+    assert !g.undo()
+    g.table = table([3, 4, 5], 1)
+    let start = g.table.clone()
+    assert g.tap(0) is .Cleared
+    assert g.undo()
+    assert g.table == start
+    assert g.place(0, 9)
+    assert g.undo()
+    assert g.table == start
+    for _ in 0..2 { assert g.tap(0) is .Cleared || g.place(0, 9) }
+    assert g.undo()
+    assert g.undos == 0
+    assert !g.undo()
+}
+
+test "switching a branch is not a step to undo" {
+    let g = Game.new(5, 0)
+    g.table = table([3, 4, 5, 6, 0, 0, 0, 5], 1)
+    assert g.tap(7) is .Switched
+    assert !g.look().can_undo
+}
+
+test "a save resumes the same game, and a bad one starts fresh" {
+    let g = Game.new(5, 70)
+    assert g.place(0, 2)
+    assert Game.resume(9, std.json.encode(g)) == g
+    assert Game.resume(9, "junk") == Game.new(9, 0)
+    let broken = g.clone()
+    let _ = broken.table.cells.pop()?
+    assert Game.resume(9, std.json.encode(broken)) == Game.new(9, 70)
+    let past = g.clone()
+    past.past[0].cells[0].value = 10
+    assert Game.resume(9, std.json.encode(past)) == Game.new(9, 70)
+}
+
+test "the best score survives a new game, and undo takes back a record" {
+    let g = Game.new(5, 20)
+    g.table = table([3, 4, 5], 1)
+    assert g.tap(0) is .Cleared
+    assert g.look().best == 30
+    assert g.look().record
+    assert g.undo()
+    assert g.look().best == 20
+    assert g.tap(0) is .Cleared
+    g.restart(6)
+    assert g.best == 30
+    assert g.table == deal(6)
+    assert !g.look().record
+}

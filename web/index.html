@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Button Up</title>
+<meta name="claude:search" content="A cozy number puzzle game. Place numbered buttons so neighbors count up in order, like 3-4-5-6; links join them, and a path of three or more lights up to clear with a tap. Settings switch between five themes: button mushrooms in a forest, a knitted cardigan, candy dots, a 1970s push-button machine and pin badges on denim. Similar in spirit to number tile, merge, sorting and casual grid games.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16443f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@700&family=Baloo+2:wght@600;700&family=Bowlby+One&family=Caprasimo&family=Chango&family=Lexend:wght@400;600&family=Righteous&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;color:#241a33;color-scheme:light;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+[hidden]{display:none!important}
+.world{position:relative;isolation:isolate;overflow:clip}
+.decor{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+/* The game always fills the screen exactly. The board takes the space the rest leaves, so nothing scrolls. */
+#game{height:100vh;height:100dvh;touch-action:pinch-zoom}
+main{--w:min(calc(100vw - 32px),600px);width:var(--w);height:100%;margin:auto;padding:var(--head,14px) 0 12px;display:grid;gap:9px;align-content:space-evenly;grid-template-columns:100%;grid-template-rows:auto auto minmax(0,var(--w)) auto auto auto;grid-template-areas:"head" "tape" "stage" "msg" "tray" "acts";font:var(--body);color:var(--ink)}
+.stage{grid-area:stage;z-index:2;display:grid;place-items:center;container-type:size}
+.head{grid-area:head}.tape{grid-area:tape}.msg{grid-area:msg}.tray{grid-area:tray}main>.acts{grid-area:acts}
+.tape .joins{animation:joins 1s 2}@keyframes joins{50%{transform:scale(1.5)}}
+.head{display:flex;align-items:end;gap:16px}
+.head h1{font:var(--title);font-size:33px;line-height:1;margin:0;flex:1;white-space:nowrap}
+.num{text-align:right;font-size:14px;line-height:1.1}
+.num b{display:block;font:var(--title);font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tape{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));padding:4px 6px;border-radius:8px}
+.tape span{display:grid;place-items:center;margin:auto;width:27px;height:22px;border-radius:11px;background:var(--c);color:var(--i);font:var(--digit);font-size:14px;line-height:1}
+.tape .off{opacity:.35}
+.board{position:relative;width:min(100cqw,calc(100cqh - var(--edge,8px)));aspect-ratio:1}
+.sew,.grid,.fx{position:absolute;inset:10px}
+.sew{width:calc(100% - 20px);height:calc(100% - 20px);overflow:visible;fill:none;stroke-linejoin:round}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr))}
+.cell{position:relative;display:grid;place-items:center;border-radius:50%;container-type:size}
+.grid .cell:focus-visible{outline-offset:-3px}
+.cell::before{content:"";grid-area:1/1;border-radius:50%;width:6px;height:6px;background:var(--dot)}
+.cell.near::before{width:54cqw;height:54cqw;background:none;border:2.5px dashed var(--h)}
+.cell.joins::before{width:68cqw;height:68cqw;border:3px solid var(--h);background:color-mix(in srgb,var(--h) 42%,transparent)}
+.cell:has(.btn)::before{display:none}
+.grid .cell.aim::before{width:80cqw;height:80cqw;border:3px solid var(--aim);background:color-mix(in srgb,var(--aim) 30%,transparent)}
+.btn{position:relative;grid-area:1/1;display:grid;place-items:center;width:80cqw;height:80cqw;border-radius:50%;background:var(--c);color:var(--i);font:var(--digit);font-size:40cqw;line-height:1}
+.new .btn{animation:land .26s cubic-bezier(.3,1.5,.6,1)}
+@keyframes land{from{transform:scale(1.5) rotate(-30deg);opacity:.2}}
+.no{animation:no .3s}@keyframes no{25%,75%{translate:-5px}50%{translate:5px}}
+.fresh{animation:lit .45s}@keyframes lit{from{opacity:0}}
+.tag{position:absolute;z-index:3;transform:translate(-50%,-50%);padding:3px 8px;border-radius:10px;font:var(--digit);font-size:14px;line-height:1.1;pointer-events:none;background:var(--tag);color:var(--tagi);box-shadow:0 2px 0 #0004}
+.fx{pointer-events:none;z-index:4}
+.fx .cell{position:absolute;width:calc(100%/6);height:calc(100%/6);animation:off .42s ease-in both}
+@keyframes off{35%{transform:scale(1.28)}100%{transform:scale(.2) translateY(-90px) rotate(90deg);opacity:0}}
+.pop{position:absolute;transform:translate(-50%,-50%);font:var(--title);font-size:40px;line-height:1;color:#241a33;-webkit-text-stroke:8px #fff;paint-order:stroke fill;animation:pop 1.2s both}
+@keyframes pop{from{opacity:0;scale:.4}25%{opacity:1;scale:1.15}70%{opacity:1;scale:1}to{opacity:0;translate:0 -40px}}
+.msg{position:relative;z-index:1;min-height:24px;margin:4px 0 0;text-align:center;text-wrap:balance}
+.tray{justify-self:center;display:flex;gap:10px;padding:8px 14px}
+.tray .cell{width:72px;height:72px;touch-action:none}
+.tray .cell::before{display:none}
+.tray .btn{width:86cqw;height:86cqw}
+.tray .lift .btn{opacity:.25}
+.ghost{position:fixed;z-index:20;width:84px;height:84px;margin:-42px 0 0 -42px;pointer-events:none}
+.ghost::before{display:none}
+.acts{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.pill{min-height:44px;padding:0 14px;border-radius:22px;background:var(--pill);color:var(--pilli);font:var(--body)}
+.pill:disabled{opacity:.45;cursor:default}
+.end{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#1a1020a8;padding:16px;font:var(--body)}
+.end>div{background:#fff;color:#241a33;border-radius:22px;padding:26px;text-align:center;width:min(100%,330px)}
+.end h2{font:var(--title);font-size:28px;line-height:1.1;margin:0}.end strong{display:block;font:var(--title);font-size:58px;line-height:1.3}.end p{margin:0 0 16px}
+.msg,main>.acts{justify-self:center;width:calc(100vw - 24px);max-width:560px}
+main>.acts{flex-wrap:nowrap}
+.gear{width:44px;padding:0;flex:none;display:grid;place-items:center}.gear svg{width:25px;height:25px}
+@media(max-width:380px){#game .head{gap:10px}#game .head h1{font-size:27px}#game.candy .head h1{font-size:20px}.candy .num b{font-size:16px!important}#game.push .head h1{font-size:24px}#game.push .head{gap:6px}.push .num b{font-size:19px}#game.pins .head h1{font-size:23px}}
+@media(max-height:700px){
+ main{gap:6px;padding-bottom:8px}.msg{margin:0;min-height:21px}
+ .candy{--head:36px}.candy .decor{height:30px}.knit{--head:32px}.knit .decor{height:26px;background-size:auto 26px}.wood{--head:12px}.push,.pins{--head:10px}
+ #game .tray .cell{width:58px;height:58px}.tray{padding-block:5px}.candy .tray{padding-top:13px}.knit .tray{padding-top:14px}.pins .tray{padding-top:14px}
+}
+/* Wider than tall: the board on the left, everything else beside it. */
+@media(min-aspect-ratio:1/1) and (min-width:560px){
+ main{--side:312px;--gap:clamp(16px,3vw,40px);--w:min(calc(100vw - var(--side) - var(--gap) - 32px),calc(100dvh - var(--head) - 24px),720px);width:calc(var(--w) + var(--gap) + var(--side));gap:clamp(6px,2dvh,16px) var(--gap);align-content:center;grid-template-columns:var(--w) var(--side);grid-template-rows:minmax(0,1fr) auto auto auto auto auto minmax(0,1fr);grid-template-areas:"stage ." "stage head" "stage tape" "stage tray" "stage msg" "stage acts" "stage ."}
+ .head{flex-wrap:wrap;gap:8px 24px}#game .head h1{flex:1 0 100%;font-size:38px}.num{text-align:left}
+ .tray{justify-self:stretch;justify-content:space-around}.msg{margin:0}main>.acts,.msg{width:100%}#game main>.acts{gap:8px}#game main>.acts .pill:not(.gear){padding-inline:12px;white-space:nowrap}
+}
+@media(min-aspect-ratio:1/1) and (min-width:560px) and (max-height:480px){
+ .world{--head:12px}#game .decor{display:none}#game.wood .decor{display:block}#game .head h1{font-size:28px}#game .head{gap:4px 18px}
+ #game .tray .cell{width:52px;height:52px}main{row-gap:5px}
+}
+/* Sheets stay plain white in every theme, so the previews are what you see. */
+.sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:520px;max-height:88dvh;overflow:auto;overscroll-behavior:contain;border:0;padding:14px 16px 20px;border-radius:22px 22px 0 0;background:#fff;color:#241a33;font:600 16px/1.3 Lexend,system-ui,sans-serif;box-shadow:0 -8px 30px #0005}
+.sheet::backdrop{background:none}
+.sheet[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40%);opacity:0}}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:10px}.bar h2{flex:1;font-size:22px;line-height:1.1;margin:0}
+.bar button{min-height:44px;padding:0 15px;border-radius:22px;background:#eeeaf3}.bar .done{background:#241a33;color:#fff}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+legend{padding:0;margin-bottom:8px}
+fieldset label{position:relative;cursor:pointer;text-align:center;font-size:15px}
+fieldset label:last-child{grid-column:span 2;justify-self:center;width:calc(50% - 5px)}
+fieldset input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.peek{display:grid;place-items:center;height:78px;border-radius:14px;margin-bottom:4px;pointer-events:none}
+input:checked+.peek{box-shadow:0 0 0 3px #fff,0 0 0 6px #241a33}
+input:focus-visible+.peek{outline:3px solid #7a4dff;outline-offset:7px}
+.peek .board{grid-area:1/1;width:150px;margin:0;aspect-ratio:auto;height:58px;border-radius:12px}
+.peek .board::before,.peek .board::after{display:none}
+.peek .sew,.peek .grid{inset:0!important;margin:auto;width:138px!important;height:46px!important}
+.peek .grid{grid-template:1fr/repeat(3,1fr)}.peek .board{border-width:0}
+#help ul{list-style:none;margin:4px 0 14px;padding:0;display:grid;gap:12px}
+#help li{display:grid;grid-template-columns:168px minmax(0,1fr);gap:14px;align-items:center}
+#help p{margin:0;font-weight:400;font-size:15px;line-height:1.4}#help b{display:block;font-weight:600;font-size:16px}
+#help .peek{margin:0}
+@media(max-width:380px){#help li{grid-template-columns:150px minmax(0,1fr);gap:10px}#help .peek .board{width:138px}#help .peek .sew,#help .peek .grid{width:126px!important;height:42px!important}}
+@media(min-aspect-ratio:1/1) and (min-width:800px){.sheet{inset:auto 24px 24px auto;margin:0;width:400px;border-radius:22px}}
+@media(prefers-reduced-motion:reduce){*,::backdrop{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}.pop{display:none}}
+</style>
+<link rel="stylesheet" href="themes.css">
+</head><body>
+<div id="game" class="world"><div class="decor" aria-hidden="true"></div>
+<main>
+<header class="head"><h1>Button Up</h1><div class="num">Score<b id="score">0</b></div><div class="num">Best<b id="best">0</b></div></header>
+<div class="tape" id="tape" aria-hidden="true"></div>
+<div class="stage"><div class="board"><svg class="sew" id="sew" viewBox="0 0 600 600" aria-hidden="true"></svg><div class="grid" id="grid"></div><div class="fx" id="fx" aria-hidden="true"></div></div></div>
+<p class="msg" id="msg" role="status"></p>
+<div class="tray" id="tray" role="group" aria-label="Buttons to place"></div>
+<div class="acts"><button class="pill" id="undo">Undo</button><button class="pill" id="again">New game</button><button class="pill gear" id="ask" aria-label="How to play" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 8.300a4.600 4.600 0 1 1 7 4c-1.700 1-2.500 1.700-2.500 3.200M12 20.200v.1"/></svg></button><button class="pill gear" id="gear" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="5.2" stroke-width="3.4"/><path stroke-width="3.6" d="M12 3v1.5M12 19.500V21M3 12h1.500M19.500 12H21M5.640 5.640l1 1M17.360 17.360l1 1M18.360 5.640l-1 1M6.640 17.360l-1 1"/></svg></button></div>
+</main>
+<div class="end" id="end" hidden><div role="dialog" aria-modal="true" aria-labelledby="eh"><h2 id="eh"></h2><strong id="es"></strong><p id="ep"></p><div class="acts"><button class="pill" id="eu">Undo</button><button class="pill" id="ea">Play again</button></div></div></div>
+</div>
+<dialog class="sheet" id="help" aria-labelledby="hh"><div class="bar"><h2 id="hh">How to play</h2><button class="done" id="got">Got it</button></div>
+<ul><li><span class="peek" id="h1"></span><p><b>Count up</b>Place buttons so neighbors go in order. Side by side or up and down, never diagonal.</p></li>
+<li><span class="peek" id="h2"></span><p><b>Light a path</b>Three or more in order light up. Tap to clear them, or keep growing: 3 buttons score 30, 9 score 570.</p></li>
+<li><span class="peek" id="h3"></span><p><b>Follow the rings</b>They show where your picked button fits. A dashed ring makes a link, a filled one lights a path.</p></li></ul>
+<p>If a path forks, tap the other branch to light that one instead. The game ends when the board is full and nothing is lit.</p></dialog>
+<dialog class="sheet" id="settings" aria-labelledby="sh"><div class="bar"><h2 id="sh">Settings</h2><button id="snd">Sound on</button><button class="done" id="done">Done</button></div><fieldset id="themes"><legend>Theme</legend></fieldset></dialog>
+<script src="themes.js"></script>
+<script>
+{
+// Display, input and sound only. The rules, scoring, odds, undo and saves are Blood (game/), running as
+// the WebAssembly below; web/index.html has a placeholder that build.mjs fills in. Themes are in themes.css and themes.js.
+const WASM="__WASM__", SIDE=6, LOOK=0, SAVE=1, CLEARED=1, SWITCHED=2;
+const HINT='Tap or drag a button onto the board.';
+const $=i=>document.getElementById(i), all=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+const load=k=>{try{return JSON.parse(localStorage.getItem('count-'+k))}catch{return null}};
+const save=(k,v)=>{try{localStorage.setItem('count-'+k,JSON.stringify(v))}catch{}};
+let x,h,look,theme,sel=0,mute=!!load('mute'),drag=null,ac,sure=0,litKeys=new Set();
+const hue=v=>`--c:var(--c${v});--i:var(--i${v});--p:var(--p${v})`, btn=v=>`<span class="btn" style="${hue(v)}">${v}</span>`;
+$('tape').innerHTML=all(9,i=>`<span style="${hue(i+1)}">${i+1}</span>`).join('');
+$('grid').innerHTML=all(SIDE*SIDE,()=>'<button class="cell"></button>').join('');
+$('tray').innerHTML=all(3,i=>`<button class="cell" id="pick${i}"></button>`).join('');
+const cells=[...$('grid').children], picks=[...$('tray').children];
+const mid=i=>[i%SIDE*100+50,(i/SIDE|0)*100+50], pos=i=>{const [a,b]=mid(i);return `left:${a/6}%;top:${b/6}%`};
+const enc=new TextEncoder(), dec=new TextDecoder(), seed=()=>Math.random()*2**32>>>0;
+function read(what){
+  const n=x.count_read(h,what,0,0), p=x.blood_alloc(n,16)>>>0;
+  x.count_read(h,what,p,n);
+  const text=dec.decode(new Uint8Array(x.memory.buffer,p,n).slice());
+  x.blood_free(p,n,16);return text;
+}
+function open(text){
+  const b=enc.encode(text), n=Math.max(b.length,1), p=x.blood_alloc(n,16)>>>0;
+  new Uint8Array(x.memory.buffer,p,b.length).set(b);
+  h=x.count_new(seed(),p,b.length);x.blood_free(p,n,16);
+}
+const SCALE=[0,2,4,5,7,9,11,12,14];
+function note(v,at=0,d=.22,type='triangle'){
+  if(mute)return;
+  try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume();
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.value=330*2**(SCALE[v-1]/12);
+    g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch{}
+}
+const say=t=>{$('msg').textContent=t};
+function shake(el){el.classList.remove('no');void el.offsetWidth;el.classList.add('no')}
+// Every theme draws links and lit paths from the same layers; its CSS decides how they look.
+const link=(a,b)=>{const [q,r]=mid(a),[s,t]=mid(b),d=`M${q} ${r}L${s} ${t}`;return `<path class="l1" d="${d}"/><path class="l2" d="${d}"/>`};
+const lit=(at,vals,fresh)=>`<g${fresh?' class="fresh"':''}>`+['r1','r2','r3'].map(c=>`<polyline class="${c}" points="${at.map(c=>mid(c).join()).join(' ')}"/>`).join('')+
+  at.slice(1).map((c,i)=>`<path class="step" style="--c:var(--c${vals[at[i]]})" d="M${mid(at[i])}L${mid(c)}"/>`).join('')+'</g>';
+// A strip of three cells in a theme's own look, for the sheets. A cell is a number, or the class of a hint ring.
+const strip=(under,at)=>`<span class="board"><svg class="sew" viewBox="0 0 300 100">${under}</svg><span class="grid">${at.map(v=>v>0?`<span class="cell">${btn(v)}</span>`:`<span class="cell ${v}" style="--h:var(--c3)"></span>`).join('')}</span></span>`;
+const LIT=strip(lit([0,1,2],[3,4,5]),[3,4,5]).replaceAll('class="cell"','class="cell lit"');
+$('themes').insertAdjacentHTML('beforeend',THEMES.map(t=>`<label><input type="radio" name="theme" value="${t.id}"><span class="peek world ${t.id}" aria-hidden="true">${LIT}</span>${t.name}</label>`).join(''));
+const HELP={h1:strip(link(0,1)+link(1,2),[1,2,1]),h2:LIT,h3:strip(link(1,2),['joins',4,5])};
+function dress(id){
+  theme=THEMES.find(t=>t.id===id)??THEMES.find(t=>t.id==='wood');
+  const art=ART[theme.id];
+  $('game').className='world '+theme.id;document.documentElement.style.background=theme.ground;document.querySelector('[name=theme-color]').content=theme.ground;
+  document.querySelector('.decor').innerHTML=art?.decor??'';document.querySelector('h1').innerHTML=art?.title??'Button Up';
+  for(const k in HELP){$(k).className='peek world '+theme.id;$(k).innerHTML=HELP[k]}
+  document.querySelector(`#themes [value=${theme.id}]`).checked=true;
+}
+// Where the picked button would link (dashed ring) or light a path (filled ring).
+function hints(){
+  cells.forEach((c,i)=>{const n=look.reach[sel][i];c.classList.toggle('near',n===2);c.classList.toggle('joins',n>2);c.style.setProperty('--h',`var(--c${look.tray[sel]})`)});
+  picks.forEach((p,i)=>{p.classList.toggle('on',i===sel);p.setAttribute('aria-pressed',i===sel)});
+}
+function draw(fresh=-1){
+  const was=look;look=JSON.parse(read(LOOK));
+  const path={};look.lit.forEach(p=>p.cells.forEach(c=>path[c]=p));
+  cells.forEach((c,i)=>{const v=look.cells[i],p=path[i];
+    if(c.dataset.v!==String(v)){c.dataset.v=v;c.innerHTML=v?btn(v):''}
+    c.classList.toggle('new',i===fresh);c.classList.toggle('lit',!!p);
+    c.setAttribute('aria-label',`Row ${(i/SIDE|0)+1}, column ${i%SIDE+1}: ${v||'empty'}${p?`, in a lit count of ${p.cells.length} for ${p.points} points`:''}`)});
+  const keys=new Set(look.lit.map(p=>p.cells.join()));
+  $('sew').innerHTML=look.links.map(l=>link(l.from,l.to)).join('')+look.lit.map(p=>lit(p.cells,look.cells,!litKeys.has(p.cells.join()))).join('');
+  litKeys=keys;
+  document.querySelectorAll('.tag').forEach(t=>t.remove());
+  for(const p of look.lit){const last=p.cells.at(-1),[a,b]=mid(last),t=document.createElement('span');
+    t.className='tag';t.textContent='+'+p.points;t.style.cssText=`left:${Math.min(a+34,568)/6}%;top:${(b-43)/6}%`;$('grid').append(t)}
+  picks.forEach((p,i)=>{const v=String(look.tray[i]);if(p.dataset.v!==v){p.dataset.v=v;p.innerHTML=btn(v)}p.setAttribute('aria-label','Button '+v)});
+  [...$('tape').children].forEach((s,i)=>{s.className=i<look.top?(was&&i>=was.top?'joins':''):'off'});
+  $('score').textContent=look.score;$('best').textContent=look.best;save('blood',read(SAVE));
+  $('undo').textContent=$('eu').textContent=`Undo (${look.undos})`;
+  $('undo').disabled=$('eu').disabled=!look.can_undo;
+  $('snd').textContent=mute?'Sound off':'Sound on';$('snd').setAttribute('aria-pressed',!mute);
+  hints();
+  const wasOpen=!$('end').hidden;$('end').hidden=!look.over;
+  if(look.over&&!wasOpen){document.querySelectorAll('.sheet').forEach(d=>d.close());$('eh').textContent=look.record&&look.score?'Your best yet!':theme.over;$('es').textContent=look.score;
+    $('ep').textContent=look.clears?`${look.clears} ${look.clears===1?'count':'counts'} cleared, the longest ${look.longest} buttons. Best: ${look.best}`:`Best: ${look.best}`;$('ea').focus()}
+  return was;
+}
+function place(slot,at){
+  const v=look.tray[slot];
+  if(!x.count_place(h,slot,at)){if(look.cells[at])shake(cells[at]);return}
+  const before=Math.max(0,...look.lit.map(p=>p.cells.length));
+  draw(at);note(v);
+  const on=look.lit.find(p=>p.cells.includes(at));
+  say(look.full&&!look.over?'Board full! Tap a lit count to clear it.':on?(on.cells.length===3&&before<3?`Tap to clear for ${on.points}, or keep growing.`:`${on.cells.length} in order, worth ${on.points}.`):'');
+}
+function tap(at){
+  const path=look.lit.find(p=>p.cells.includes(at)), vals=look.cells, what=x.count_tap(h,at);
+  if(what===SWITCHED){draw();note(vals[at]);say('Switched. Tap again to clear this one.')}
+  else if(what===CLEARED){
+    const was=draw(), n=path.cells.length;
+    const box=document.createElement('div');
+    box.innerHTML=path.cells.map((c,i)=>`<span class="cell" style="left:${c%SIDE*100/6}%;top:${(c/SIDE|0)*100/6}%;animation-delay:${i*65}ms">${btn(vals[c])}</span>`).join('')+`<span class="pop" style="${pos(path.cells[n>>1])}">+${path.points}</span>`;
+    $('fx').append(box);setTimeout(()=>box.remove(),1300+n*65);
+    path.cells.forEach((c,i)=>note(vals[c],i*.065,.3));
+    say(look.top>was.top?`${look.top} joins the count!`:n>=6?`What a count! ${n} buttons for ${path.points}.`:`${n} buttons for ${path.points}.`);
+  }else{shake(cells[at]);say(look.full?'Board full! Tap a lit count to clear it.':'It takes three in order to clear.')}
+}
+const act=at=>look.cells[at]?tap(at):place(sel,at);
+function undo(){if(x.count_undo(h)){draw();say('Took that back.')}}
+function restart(){x.count_restart(h,seed());sel=0;draw();say(HINT)}
+function calm(){clearTimeout(sure);sure=0;$('again').textContent='New game'}
+function bind(){
+  cells.forEach((c,i)=>{c.onclick=()=>act(i);c.onkeydown=e=>{const to={ArrowLeft:i%SIDE?i-1:i,ArrowRight:(i+1)%SIDE?i+1:i,ArrowUp:i-SIDE,ArrowDown:i+SIDE}[e.key];if(to!==undefined){e.preventDefault();cells[to]?.focus()}}});
+  const pick=i=>{sel=i;hints()};
+  picks.forEach((p,i)=>{p.onclick=()=>pick(i);p.onpointerdown=e=>{if(!drag&&e.button===0){pick(i);drag={i,id:e.pointerId,x:e.clientX,y:e.clientY,up:e.pointerType==='touch'?52:0}}}});
+  // A dragged button floats above the finger, and lands where the button is, not the finger.
+  const under=e=>cells.indexOf(document.elementFromPoint(e.clientX,e.clientY-drag.up)?.closest('#grid .cell'));
+  const stop=()=>{if(!drag)return;drag.g?.remove();picks[drag.i].classList.remove('lift');drag=null;cells.forEach(c=>c.classList.remove('aim'))};
+  addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
+      const g=document.createElement('div');g.className='cell ghost';g.innerHTML=btn(look.tray[drag.i]);drag.g=g;picks[drag.i].classList.add('lift');$('game').append(g)}
+    drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY-drag.up+'px';
+    const u=under(e);cells.forEach((c,k)=>c.classList.toggle('aim',k===u&&!look.cells[k]));
+  });
+  addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;const {g,i}=drag,u=g?under(e):-1;stop();if(u>=0)place(i,u)});
+  addEventListener('pointercancel',stop);
+  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||look.over||document.querySelector('.sheet[open]'))return;const k=e.key.toLowerCase();if(k>='1'&&k<='3')pick(k-1);else if(k==='u')undo()});
+  $('undo').onclick=$('eu').onclick=undo;$('ea').onclick=restart;
+  $('again').onclick=()=>{if(sure||!look.cells.some(Boolean)){calm();restart()}else{$('again').textContent='Start over?';sure=setTimeout(calm,3000)}};
+  for(const [by,sheet,done] of [['gear','settings','done'],['ask','help','got']]){const d=$(sheet);$(by).onclick=()=>d.showModal();$(done).onclick=()=>d.close();
+    d.onclick=e=>{const r=d.getBoundingClientRect();if(e.target===d&&(e.clientY<r.top||e.clientX<r.left||e.clientX>r.right||e.clientY>r.bottom))d.close()}}
+  $('help').onclose=()=>save('helped',true);
+  $('themes').onchange=e=>{dress(e.target.value);save('theme',theme.id)};
+  $('snd').onclick=()=>{mute=!mute;save('mute',mute);draw();note(5)};
+}
+const hot=window.claude?.hot;
+const start=d=>{const fresh=!d?.save&&!load('blood')&&!load('helped');dress(d?.theme??load('theme'));open(d?.save||load('blood')||'');draw();say(look.score||look.can_undo?'Welcome back.':HINT);
+  // Listeners go on last: nothing may call into the game before it exists.
+  bind();if(fresh)$('help').showModal();hot?.snapshot?.(()=>({save:read(SAVE),theme:theme.id}))};
+WebAssembly.instantiate(Uint8Array.from(atob(WASM),c=>c.charCodeAt(0)),{}).then(m=>{
+  x=m.instance.exports;x.__wasm_call_ctors?.();
+  hot?.ready?hot.ready(start):start(hot?.data);
+}).catch(e=>{say('The game could not start in this browser.');console.error(e)});
+}
+</script></body></html>

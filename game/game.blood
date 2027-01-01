@@ -1,0 +1,368 @@
+namespace count
+
+// The whole game: rules, scoring, tile odds, undo, saves, and which paths the board shows.
+
+pub const SIDE: u64 = 6
+pub const CELLS: u64 = 36
+pub const TRAY: u64 = 3
+pub const UNDOS: u64 = 3
+/// The shortest path that lights up.
+pub const READY: u64 = 3
+/// The highest number there is, and the highest one a new game deals.
+pub const TOP: u64 = 9
+pub const FIRST_TOP: u64 = 6
+/// Clears needed before 7, 8 and 9 join the count.
+priv const JOINS: [u64; 3] = [5, 12, 22]
+
+/// A numbered tile. A `value` of 0 is an empty cell.
+@derive(Copy, Eq, Show, std.Json)
+pub struct Tile {
+    pub value: u64
+    pub id: u64
+}
+
+pub const NO_TILE: Tile = Tile { value: 0, id: 0 }
+
+/// Everything undo has to put back.
+@derive(Eq, Show, std.Json)
+pub struct Table {
+    pub seed: u64
+    pub next_id: u64
+    pub cells: Vec<Tile>
+    pub tray: Vec<Tile>
+    pub score: u64
+    pub clears: u64
+    pub longest: u64
+    /// The branch the player asked for where paths fork, or `CELLS` for none.
+    pub via: u64
+}
+
+/// A lit path, from its lowest number to its highest.
+@derive(Eq, Show, std.Json)
+pub struct Path {
+    pub cells: Vec<u64>
+    pub points: u64
+}
+
+@derive(Copy, Eq, Show, std.Json)
+pub struct Link {
+    pub from: u64
+    pub to: u64
+}
+
+/// The length of the longest path that ends at each cell, and that starts there. 0 is empty.
+@derive(Eq, Show)
+pub struct Lengths {
+    pub below: Vec<u64>
+    pub above: Vec<u64>
+}
+
+@derive(Eq, Show, std.Json)
+pub struct Game {
+    pub table: Table
+    pub past: Vec<Table>
+    pub undos: u64
+    /// The best score of the games before this one.
+    pub best: u64
+}
+
+/// What the page shows.
+@derive(Eq, Show, std.Json)
+pub struct Look {
+    pub cells: Vec<u64>
+    pub tray: Vec<u64>
+    pub lit: Vec<Path>
+    /// Neighbors that count up but aren't on a lit path together.
+    pub links: Vec<Link>
+    /// For each tray slot, how long a path its tile would join in each cell. 0 is a taken cell.
+    pub reach: Vec<Vec<u64>>
+    pub score: u64
+    pub best: u64
+    pub record: bool
+    pub clears: u64
+    pub longest: u64
+    pub top: u64
+    pub undos: u64
+    pub can_undo: bool
+    pub full: bool
+    pub over: bool
+}
+
+@derive(Copy)
+pub enum Tap {
+    Nothing
+    Cleared
+    Switched
+}
+
+/// The highest number dealt after this many clears.
+pub fn top(clears: u64) -> u64 {
+    let n = FIRST_TOP
+    for j in JOINS { if clears >= j { n += 1 } }
+    n
+}
+
+/// 30, 70, 130, 210, 310, 430, 570: each extra tile adds 20 more than the one before it.
+pub fn points(length: u64) -> u64 { if length < READY { 0 } else { (length * length - 3 * length + 3) * 10 } }
+
+pub fn deal(seed: u64) -> Table {
+    let t = Table {
+        seed: seed % 2147483648
+        next_id: 1
+        cells: Vec.filled<Tile>(CELLS, NO_TILE)
+        tray: []
+        score: 0
+        clears: 0
+        longest: 0
+        via: CELLS
+    }
+    for _ in 0..TRAY {
+        let tile = draw(mut t)
+        t.tray.push(tile)
+    }
+    t
+}
+
+priv fn draw(mut t: Table) -> Tile {
+    t.seed = (t.seed * 1103515245 + 12345) % 2147483648
+    let tile = Tile { value: t.seed / 256 % top(t.clears) + 1, id: t.next_id }
+    t.next_id += 1
+    tile
+}
+
+priv fn neighbors(at: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if at >= SIDE { out.push(at - SIDE) }
+    if at % SIDE > 0 { out.push(at - 1) }
+    if at % SIDE + 1 < SIDE { out.push(at + 1) }
+    if at + SIDE < CELLS { out.push(at + SIDE) }
+    out
+}
+
+/// The cell beside `at` that holds `value` and has the longest path in `lengths`.
+/// The older tile wins a tie, so a path doesn't jump when an equal branch appears.
+priv fn best_beside(cells: [Tile], lengths: [u64], at: u64, value: u64) -> Option<u64> {
+    let found: Option<u64> = .None
+    for n in neighbors(at) {
+        if value == 0 || cells[n].value != value { continue }
+        if found is .Some(f) {
+            if lengths[n] < lengths[f] || (lengths[n] == lengths[f] && cells[n].id > cells[f].id) { continue }
+        }
+        found = .Some(n)
+    }
+    found
+}
+
+pub fn lengths(cells: [Tile]) -> Lengths {
+    let out = Lengths { below: Vec.filled<u64>(CELLS, 0), above: Vec.filled<u64>(CELLS, 0) }
+    for step in 1..=TOP {
+        for at in 0..CELLS {
+            if cells[at].value == step {
+                let more = if best_beside(cells, out.below, at, step - 1) is .Some(n) { out.below[n] } else { 0 }
+                out.below[at] = more + 1
+            }
+            let value = TOP + 1 - step
+            if cells[at].value == value {
+                let more = if best_beside(cells, out.above, at, value + 1) is .Some(n) { out.above[n] } else { 0 }
+                out.above[at] = more + 1
+            }
+        }
+    }
+    out
+}
+
+/// The longest path through `at`, from its lowest number to its highest.
+priv fn path_through(cells: [Tile], l: Lengths, at: u64) -> Vec<u64> {
+    let down: Vec<u64> = []
+    let here = at
+    while best_beside(cells, l.below, here, cells[here].value - 1) is .Some(n) {
+        down.push(n)
+        here = n
+    }
+    let out: Vec<u64> = []
+    for i in 0..down.len() { out.push(down[down.len() - 1 - i]) }
+    out.push(at)
+    here = at
+    while best_beside(cells, l.above, here, cells[here].value + 1) is .Some(n) {
+        out.push(n)
+        here = n
+    }
+    out
+}
+
+/// The paths that are ready. No tile is on two of them: the longest path takes its tiles first,
+/// unless the player picked a branch, which then goes before all others.
+pub fn lit(t: Table) -> Vec<Path> {
+    let out: Vec<Path> = []
+    let cells = t.cells.clone()
+    let first = t.via
+    loop {
+        let l = lengths(cells)
+        let start = CELLS
+        let most = READY - 1
+        for at in 0..CELLS {
+            if cells[at].value == 0 { continue }
+            let n = l.below[at] + l.above[at] - 1
+            if n > most || (n == most && start < CELLS && cells[at].id < cells[start].id) {
+                start = at
+                most = n
+            }
+        }
+        if start == CELLS { break }
+        if first < CELLS && cells[first].value > 0 && l.below[first] + l.above[first] > READY { start = first }
+        first = CELLS
+        let path = path_through(cells, l, start)
+        for at in path { cells[at] = NO_TILE }
+        out.push(Path { points: points(path.len()), cells: move path })
+    }
+    out
+}
+
+/// Neighbors that count up, except the steps of the lit paths.
+priv fn loose_links(t: Table, paths: [Path]) -> Vec<Link> {
+    let out: Vec<Link> = []
+    for at in 0..CELLS {
+        if t.cells[at].value == 0 { continue }
+        for n in neighbors(at) {
+            if t.cells[n].value != t.cells[at].value + 1 { continue }
+            let sewn = false
+            for p in paths {
+                for i in 1..p.cells.len() { if p.cells[i - 1] == at && p.cells[i] == n { sewn = true } }
+            }
+            if !sewn { out.push(Link { from: at, to: n }) }
+        }
+    }
+    out
+}
+
+/// How long a path a tile of this value would join in each empty cell.
+priv fn reach(t: Table, l: Lengths, value: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for at in 0..CELLS {
+        let n: u64 = 0
+        if t.cells[at].value == 0 {
+            n = 1
+            if best_beside(t.cells, l.below, at, value - 1) is .Some(b) { n += l.below[b] }
+            if best_beside(t.cells, l.above, at, value + 1) is .Some(a) { n += l.above[a] }
+        }
+        out.push(n)
+    }
+    out
+}
+
+pub fn full(t: Table) -> bool {
+    for c in t.cells { if c.value == 0 { return false } }
+    true
+}
+
+/// A full board still has a move while a path is lit.
+pub fn over(t: Table) -> bool { full(t) && lit(t).is_empty() }
+
+/// Puts tray tile `slot` into an empty cell and deals a new one in its place. Returns whether that was allowed.
+pub fn place(mut t: Table, slot: u64, at: u64) -> bool {
+    if slot >= TRAY || at >= CELLS { return false }
+    if t.cells[at].value > 0 { return false }
+    t.cells[at] = t.tray[slot]
+    let fresh = draw(mut t)
+    t.tray[slot] = fresh
+    t.via = CELLS
+    true
+}
+
+/// Clears the lit path under the tap, or lights the branch that was tapped.
+pub fn tap(mut t: Table, at: u64) -> Tap {
+    if at >= CELLS || t.cells[at].value == 0 { return .Nothing }
+    for p in lit(t) {
+        if !p.cells.contains(at) { continue }
+        for c in p.cells { t.cells[c] = NO_TILE }
+        t.score += p.points
+        t.clears += 1
+        t.longest = std.num.max(t.longest, p.cells.len())
+        t.via = CELLS
+        return .Cleared
+    }
+    let l = lengths(t.cells)
+    if l.below[at] + l.above[at] - 1 < READY { return .Nothing }
+    t.via = at
+    .Switched
+}
+
+pub fn Game.new(seed: u64, best: u64) -> Game { Game { table: deal(seed), past: [], undos: UNDOS, best: best } }
+
+/// Starts over, keeping the best score.
+pub fn Game.restart(mut g: Game, seed: u64) { g = Game.new(seed, std.num.max(g.best, g.table.score)) }
+
+/// Picks up a stored game, or starts a new one if the text isn't a playable save.
+pub fn Game.resume(seed: u64, save: str) -> Game {
+    let g = try { std.json.decode<Game>(save)? } catch { std.json.Bad { .. } => return Game.new(seed, 0) }
+    if !sound(g.table) { return Game.new(seed, g.best) }
+    for t in g.past { if !sound(t) { return Game.new(seed, g.best) } }
+    g
+}
+
+priv fn remember(mut g: Game, move before: Table) {
+    g.past.push(move before)
+    // No more can ever be taken back than there are undos left.
+    if g.past.len() > UNDOS { g.past = g.past.slice(1, g.past.len()) }
+}
+
+pub fn Game.place(mut g: Game, slot: u64, at: u64) -> bool {
+    let before = g.table.clone()
+    if !place(mut g.table, slot, at) { return false }
+    remember(mut g, move before)
+    true
+}
+
+/// Switching branches costs nothing and isn't a step to undo.
+pub fn Game.tap(mut g: Game, at: u64) -> Tap {
+    let before = g.table.clone()
+    let what = tap(mut g.table, at)
+    if what is .Cleared { remember(mut g, move before) }
+    what
+}
+
+pub fn Game.undo(mut g: Game) -> bool {
+    if g.undos == 0 { return false }
+    let t = g.past.pop() catch { NotFound { .. } => return false }
+    g.table = move t
+    g.undos -= 1
+    true
+}
+
+pub fn Game.look(g: Game) -> Look {
+    let cells: Vec<u64> = []
+    for c in g.table.cells { cells.push(c.value) }
+    let tray: Vec<u64> = []
+    let reaches: Vec<Vec<u64>> = []
+    let l = lengths(g.table.cells)
+    for tile in g.table.tray {
+        tray.push(tile.value)
+        reaches.push(reach(g.table, l, tile.value))
+    }
+    let paths = lit(g.table)
+    Look {
+        cells: move cells
+        tray: move tray
+        links: loose_links(g.table, paths)
+        over: full(g.table) && paths.is_empty()
+        lit: move paths
+        reach: move reaches
+        score: g.table.score
+        best: std.num.max(g.best, g.table.score)
+        record: g.table.score > g.best
+        clears: g.table.clears
+        longest: g.table.longest
+        top: top(g.table.clears)
+        undos: g.undos
+        can_undo: g.undos > 0 && !g.past.is_empty()
+        full: full(g.table)
+    }
+}
+
+/// Whether a loaded table has the shape the rules rely on.
+priv fn sound(t: Table) -> bool {
+    if t.cells.len() != CELLS || t.tray.len() != TRAY || t.seed >= 2147483648 || t.via > CELLS { return false }
+    for c in t.cells { if c.value > TOP { return false } }
+    for tile in t.tray { if tile.value == 0 || tile.value > TOP { return false } }
+    true
+}

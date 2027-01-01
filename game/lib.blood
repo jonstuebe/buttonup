@@ -1,0 +1,49 @@
+namespace count
+
+// What the browser can call. A session is an opaque handle; everything it reads comes out as JSON.
+
+pub struct Session {
+    pub game: Game
+}
+
+@export("count_new") pub fn count_new(seed: u32, save: [u8]) -> u64 {
+    std.hot.box_new<Session>(Session { game: Game.resume(seed.to_u64(), std.text.from_utf8_lossy(save)) })
+}
+
+@export("count_restart") pub fn count_restart(h: u64, seed: u32) {
+    std.hot.with_box_mut<Session, ()>(h) { mut s: Session => s.game.restart(seed.to_u64()) }
+}
+
+/// 1 if the tile was placed.
+@export("count_place") pub fn count_place(h: u64, slot: u32, at: u32) -> u32 {
+    std.hot.with_box_mut<Session, u32>(h) { mut s: Session =>
+        if s.game.place(slot.to_u64(), at.to_u64()) { 1 } else { 0 }
+    }
+}
+
+/// 1 if a path was cleared, 2 if the tap lit another branch, 0 if it did nothing.
+@export("count_tap") pub fn count_tap(h: u64, at: u32) -> u32 {
+    std.hot.with_box_mut<Session, u32>(h) { mut s: Session =>
+        match s.game.tap(at.to_u64()) {
+            .Nothing => 0,
+            .Cleared => 1,
+            .Switched => 2,
+        }
+    }
+}
+
+@export("count_undo") pub fn count_undo(h: u64) -> u32 {
+    std.hot.with_box_mut<Session, u32>(h) { mut s: Session => if s.game.undo() { 1 } else { 0 } }
+}
+
+pub const READ_LOOK: u32 = 0
+
+/// Copies out the look, or (any other `what`) the save, as JSON.
+/// Returns its full length, so a caller whose buffer was too small can ask again.
+@export("count_read") pub fn count_read(h: u64, what: u32, mut out: [u8]) -> u32 {
+    let text = std.hot.with_box<Session, str>(h) { s: Session =>
+        if what == READ_LOOK { std.json.encode(s.game.look()) } else { std.json.encode(s.game) }
+    }
+    for i in 0..std.num.min(text.len(), out.len()) { out[i] = text.byte(i) }
+    text.len().to_u32()
+}
