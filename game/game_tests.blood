@@ -174,7 +174,7 @@ test "7, 8 and 9 join the count as paths are cleared" {
         let t = deal(3)
         t.clears = clears
         let most: u64 = 0
-        for _ in 0..500 { most = std.num.max(most, draw(mut t).value) }
+        for v in dealt(mut t, 0, 100) { most = std.num.max(most, v) }
         assert most == top(clears)
         seen.push(most)
     }
@@ -216,6 +216,9 @@ test "a save resumes the same game, and a bad one starts fresh" {
     let short = g.clone()
     let _ = short.table.used.pop()?
     assert Game.resume(9, std.json.encode(short)) == Game.new(9, 70)
+    let odd = g.clone()
+    odd.table.bag = [10]
+    assert Game.resume(9, std.json.encode(odd)) == Game.new(9, 70)
     let past = g.clone()
     past.past[0].cells[0].value = 10
     assert Game.resume(9, std.json.encode(past)) == Game.new(9, 70)
@@ -236,25 +239,31 @@ test "the best score survives a new game, and undo takes back a record" {
     assert !g.look().record
 }
 
-test "a power-up comes every 300 points, each kind in turn" {
+test "each power-up takes 300 points more than the last, each kind in turn" {
     let t = deal(1)
     let seen: Vec<[u64; 3]> = []
-    for score in [290u64, 300, 600, 900, 1200, 2100] {
+    for score in [290u64, 300, 890, 900, 1800, 2990, 3000, 8400] {
         t.score = score
         seen.push([left(t, FRESH), left(t, SNIP), left(t, SWITCH)])
     }
-    assert seen == [[0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1], [3, 2, 2]]
+    assert seen == [[0, 0, 0], [1, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 1, 1], [2, 1, 1], [3, 2, 2]]
 }
 
-test "the look shows the next power-up, and it is the one that comes" {
+test "the look says when each power-up comes, and it comes then" {
     let g = Game.new(1, 0)
-    for score in [0u64, 350, 640, 990] {
+    for score in [0u64, 350, 1240, 2990, 3000] {
         g.table.score = score
         let now = g.look()
-        assert now.toward == score % STEP
-        g.table.score = score + STEP - now.toward
-        assert g.look().powers[now.next] == now.powers[now.next] + 1
+        for p in 0..POWERS {
+            assert now.due[now.next] <= now.due[p]
+            g.table.score = now.due[p] - 10
+            assert left(g.table, p) == now.powers[p]
+            g.table.score = now.due[p]
+            assert left(g.table, p) == now.powers[p] + 1
+        }
     }
+    g.table.score = 750
+    assert g.look().toward == 75
 }
 
 test "a power-up that isn't earned does nothing" {
@@ -278,19 +287,19 @@ test "fresh buttons replace the whole tray and leave the board" {
 
 test "snip takes one button off for no points" {
     let t = table([3, 4, 5], 1)
-    t.score = 600
+    t.score = 900
     assert !power(mut t, SNIP, 9, 0)
     assert !power(mut t, SNIP, CELLS, 0)
     assert power(mut t, SNIP, 1, 0)
     assert values(t)[0..3] == [3, 0, 5]
-    assert t.score == 600
+    assert t.score == 900
     assert t.clears == 0
     assert !power(mut t, SNIP, 0, 0)
 }
 
 test "switch swaps two buttons, or moves one to an empty cell" {
     let t = table([4, 3, 5], 1)
-    t.score = 1800
+    t.score = 6300
     assert lit(t).is_empty()
     assert power(mut t, SWITCH, 0, 1)
     assert lit(t)[0].cells == [0, 1, 2]
@@ -301,7 +310,7 @@ test "switch swaps two buttons, or moves one to an empty cell" {
 
 test "a switch that would change nothing isn't spent" {
     let t = table([4, 4, 0], 1)
-    t.score = 900
+    t.score = 1800
     assert !power(mut t, SWITCH, 0, 1)
     assert !power(mut t, SWITCH, 0, 0)
     assert !power(mut t, SWITCH, 2, 0)
@@ -313,18 +322,18 @@ test "a full board isn't the end while a power-up can change it" {
     let t = table(Vec.filled<u64>(CELLS, 1), 1)
     t.score = 300
     assert over(t)
-    t.score = 600
+    t.score = 900
     assert !over(t)
     t.used = [0, 1, 0]
     assert over(t)
-    t.score = 900
+    t.score = 1800
     assert !over(t)
 }
 
 test "undo gives a used power-up back" {
     let g = Game.new(5, 0)
     g.table = table([3, 4, 5], 1)
-    g.table.score = 600
+    g.table.score = 900
     let start = g.table.clone()
     assert g.power(SNIP, 0, 0)
     assert g.look().powers[1] == 0
@@ -340,4 +349,63 @@ test "a save from before power-ups still resumes" {
     let old = std.json.encode(g).replace(",\"used\":[0,0,0]", "")
     assert !old.contains("used")
     assert Game.resume(9, old) == g
+}
+
+/// Plays `n` tiles from slot `slot` onto an endless board, and returns what was dealt.
+priv fn dealt(mut t: Table, slot: u64, n: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for _ in 0..n {
+        t.cells[0] = NO_TILE
+        assert place(mut t, slot, 0)
+        out.push(t.tray[slot].value)
+    }
+    out
+}
+
+/// Whether the three on offer are the same number.
+priv fn three_same(t: Table) -> bool { t.tray[0].value == t.tray[1].value && t.tray[1].value == t.tray[2].value }
+
+test "the three on offer are never all the same" {
+    for seed in 0..200 {
+        let t = deal(seed * 977)
+        assert !three_same(t)
+        t.clears = seed % 30
+        for i in 0..60 {
+            let _ = dealt(mut t, (i * i + seed) % TRAY, 1)
+            assert !three_same(t)
+        }
+        t.score = STEP
+        assert power(mut t, FRESH, 0, 0)
+        assert !three_same(t)
+    }
+}
+
+test "every number comes up about equally often" {
+    for seed in 0..40 {
+        let t = deal(seed * 977)
+        let counts = Vec.filled<u64>(TOP + 1, 0)
+        for i in 0..20 { for v in dealt(mut t, i % TRAY, 3) { counts[v] += 1 } }
+        for v in 1..=FIRST_TOP { assert counts[v] >= 7 && counts[v] <= 13 }
+    }
+}
+
+test "different games deal different orders" {
+    let seen = Set.new<str>()
+    for seed in 0..50 {
+        let t = deal(seed * 7919)
+        let _ = seen.insert(std.json.encode(dealt(mut t, 0, 12)))
+    }
+    assert seen.len() == 50
+}
+
+test "a save from before the bag still resumes and deals on" {
+    let g = Game.new(5, 70)
+    let text = std.json.encode(g)
+    let at = text.find(",\"bag\":[")?
+    let rest = text.find_from("]", at)? + 1
+    let old = "${text[0..at]}${text[rest..text.len()]}"
+    let back = Game.resume(9, old)
+    assert back.table.tray == g.table.tray
+    assert back.best == 70
+    assert back.place(0, 0)
 }

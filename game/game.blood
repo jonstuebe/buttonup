@@ -13,7 +13,8 @@ pub const TOP: u64 = 9
 pub const FIRST_TOP: u64 = 6
 /// Clears needed before 7, 8 and 9 join the count.
 priv const JOINS: [u64; 3] = [5, 12, 22]
-/// The power-ups, in the order they're earned: one every `STEP` points, then around again.
+/// The power-ups, in the order they're earned, then around again. The first takes `STEP` points and each
+/// one after it takes `STEP` more than the last, or good play would earn them faster than it uses them.
 pub const FRESH: u64 = 0
 pub const SNIP: u64 = 1
 pub const SWITCH: u64 = 2
@@ -43,6 +44,8 @@ pub struct Table {
     pub via: u64
     /// How many of each power-up have been used. Saves from before power-ups don't have it.
     pub used: Vec<u64> = Vec.filled<u64>(POWERS, 0)
+    /// The numbers still to be dealt this round. Saves from before the bag start a new round.
+    pub bag: Vec<u64> = []
 }
 
 /// A lit path, from its lowest number to its highest.
@@ -96,7 +99,9 @@ pub struct Look {
     pub over: bool
     /// How many of each power-up are left to use.
     pub powers: Vec<u64>
-    /// The power-up that comes next, and how many of its `STEP` points are in.
+    /// The score at which the next of each power-up comes.
+    pub due: Vec<u64>
+    /// The power-up that comes next, and how far along it is, in percent.
     pub next: u64
     pub toward: u64
 }
@@ -129,6 +134,7 @@ pub fn deal(seed: u64) -> Table {
         longest: 0
         via: CELLS
         used: Vec.filled<u64>(POWERS, 0)
+        bag: []
     }
     for _ in 0..TRAY {
         let tile = draw(mut t)
@@ -137,11 +143,36 @@ pub fn deal(seed: u64) -> Table {
     t
 }
 
+/// Takes a number from the bag, which holds each number twice per round, so none floods the game or stays
+/// away for long. A number that's in the tray twice waits, so the three on offer are never all the same.
+/// Once per round, or three that always differ, would make games last twice as long again (see sim.mjs).
 priv fn draw(mut t: Table) -> Tile {
+    let fits = waiting(t)
+    if fits.is_empty() {
+        for _ in 0..2 { for v in 1..=top(t.clears) { t.bag.push(v) } }
+        fits = waiting(t)
+    }
     t.seed = (t.seed * 1103515245 + 12345) % 2147483648
-    let tile = Tile { value: t.seed / 256 % top(t.clears) + 1, id: t.next_id }
+    // The low bits of the seed repeat after a few draws, so only the high ones pick.
+    let pick = fits[t.seed / 65536 % fits.len()]
+    let value = t.bag[pick]
+    let rest: Vec<u64> = []
+    for i in 0..t.bag.len() { if i != pick { rest.push(t.bag[i]) } }
+    t.bag = move rest
+    let tile = Tile { value: value, id: t.next_id }
     t.next_id += 1
     tile
+}
+
+/// Where in the bag the numbers are that aren't in the tray twice.
+priv fn waiting(t: Table) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..t.bag.len() {
+        let held: u64 = 0
+        for tile in t.tray { if tile.value == t.bag[i] { held += 1 } }
+        if held < 2 { out.push(i) }
+    }
+    out
 }
 
 priv fn neighbors(at: u64) -> Vec<u64> {
@@ -272,10 +303,20 @@ pub fn full(t: Table) -> bool {
 /// A full board still has a move while a path is lit, or a power-up can change the board.
 pub fn over(t: Table) -> bool { full(t) && lit(t).is_empty() && left(t, SNIP) == 0 && left(t, SWITCH) == 0 }
 
+/// The score that earns the `n`th power-up: 300, 900, 1800, 3000 and so on.
+pub fn price(n: u64) -> u64 { STEP * n * (n + 1) / 2 }
+
+/// How many power-ups a score has earned, of any kind.
+pub fn earned(score: u64) -> u64 {
+    let n: u64 = 0
+    while score >= price(n + 1) { n += 1 }
+    n
+}
+
 /// How many of a power-up the score has earned and the player hasn't used.
 pub fn left(t: Table, power: u64) -> u64 {
-    let earned = (t.score / STEP + POWERS - 1 - power) / POWERS
-    if earned > t.used[power] { earned - t.used[power] } else { 0 }
+    let all = (earned(t.score) + POWERS - 1 - power) / POWERS
+    if all > t.used[power] { all - t.used[power] } else { 0 }
 }
 
 /// Uses a power-up. Returns whether that was allowed; if not, nothing is spent.
@@ -393,7 +434,12 @@ pub fn Game.look(g: Game) -> Look {
     }
     let paths = lit(g.table)
     let powers: Vec<u64> = []
-    for p in 0..POWERS { powers.push(left(g.table, p)) }
+    let due: Vec<u64> = []
+    let n = earned(g.table.score)
+    for p in 0..POWERS {
+        powers.push(left(g.table, p))
+        due.push(price(n + 1 + (p + POWERS - n % POWERS) % POWERS))
+    }
     Look {
         cells: move cells
         tray: move tray
@@ -411,8 +457,9 @@ pub fn Game.look(g: Game) -> Look {
         can_undo: g.undos > 0 && !g.past.is_empty()
         full: full(g.table)
         powers: move powers
-        next: g.table.score / STEP % POWERS
-        toward: g.table.score % STEP
+        due: move due
+        next: n % POWERS
+        toward: (g.table.score - price(n)) * 100 / (price(n + 1) - price(n))
     }
 }
 
@@ -420,6 +467,7 @@ pub fn Game.look(g: Game) -> Look {
 priv fn sound(t: Table) -> bool {
     if t.cells.len() != CELLS || t.tray.len() != TRAY || t.seed >= 2147483648 || t.via > CELLS || t.used.len() != POWERS { return false }
     for c in t.cells { if c.value > TOP { return false } }
+    for v in t.bag { if v == 0 || v > TOP { return false } }
     for tile in t.tray { if tile.value == 0 || tile.value > TOP { return false } }
     true
 }

@@ -141,14 +141,14 @@ input:focus-visible+.peek{outline:3px solid #7a4dff;outline-offset:7px}
 <li><span class="peek" id="h2"></span><p><b>Light a path</b>Three or more in order light up. Tap to clear, or keep growing for more points.</p></li>
 <li><span class="peek" id="h3"></span><p><b>Follow the rings</b>Where your picked button fits: dashed makes a link, filled lights a path.</p></li></ul>
 <p>If a path forks, tap the other branch to light it instead. The game ends when the board is full and nothing can save you.</p>
-<h3>Power-ups, one every 300 points</h3><div class="kit"><span><i id="k0"></i>Three new buttons</span><span><i id="k1"></i>Remove a button</span><span><i id="k2"></i>Switch two, or move one</span></div></dialog>
+<h3>Power-ups, earned as you score</h3><div class="kit"><span><i id="k0"></i>Three new buttons</span><span><i id="k1"></i>Remove a button</span><span><i id="k2"></i>Switch two, or move one</span></div></dialog>
 <dialog class="sheet" id="settings" aria-labelledby="sh"><div class="bar"><h2 id="sh">Settings</h2><button id="snd">Sound on</button><button class="done" id="done">Done</button></div><fieldset id="themes"><legend>Theme</legend></fieldset><button class="wide" id="again">New game</button></dialog>
 <script src="themes.js"></script>
 <script>
 {
 // Display, input and sound only. The rules, scoring, odds, undo and saves are Blood (game/), running as
 // the WebAssembly below; web/index.html has a placeholder that build.mjs fills in. Themes are in themes.css and themes.js.
-const WASM="__WASM__", SIDE=6, LOOK=0, SAVE=1, CLEARED=1, SWITCHED=2, FRESH=0, SNIP=1, STEP=300;
+const WASM="__WASM__", SIDE=6, LOOK=0, SAVE=1, CLEARED=1, SWITCHED=2, FRESH=0, SNIP=1;
 const POWERS=[['New buttons','Deals three new buttons'],['Remove','Takes a button off'],['Switch','Swaps or moves a button']];
 const HINT='Tap or drag a button onto the board.';
 const $=i=>document.getElementById(i), all=(n,f)=>Array.from({length:n},(_,i)=>f(i));
@@ -226,7 +226,7 @@ function draw(...fresh){
   [...$('tape').children].forEach((s,i)=>{s.className=i<look.top?(was&&i>=was.top?'joins':''):'off'});
   $('score').textContent=look.score;$('best').textContent=look.best;save('blood',read(SAVE));
   $('eu').textContent=`Undo (${look.undos})`;$('undo').querySelector('b').textContent=look.undos;$('undo').setAttribute('aria-label',`Undo, ${look.undos} left`);
-  pows.forEach((p,k)=>{const n=look.powers[k];p.querySelector('b').textContent=n||'';p.classList.toggle('have',n>0);p.classList.toggle('next',k===look.next);p.style.setProperty('--t',look.toward/STEP*100);
+  pows.forEach((p,k)=>{const n=look.powers[k];p.querySelector('b').textContent=n||'';p.classList.toggle('have',n>0);p.classList.toggle('next',k===look.next);p.style.setProperty('--t',look.toward);
     p.setAttribute('aria-label',`${POWERS[k][0]}: ${POWERS[k][1]}. ${n} left`)});
   $('undo').disabled=$('eu').disabled=!look.can_undo;
   $('snd').textContent=mute?'Sound off':'Sound on';$('snd').setAttribute('aria-pressed',!mute);
@@ -264,7 +264,7 @@ function tap(at){
   }else{shake(cells[at]);say(look.full?stuck():'It takes three in order to clear.')}
 }
 function usePower(k){
-  if(!look.powers[k]){const at=(Math.floor(look.score/STEP)+1+(k-look.next+3)%3)*STEP;shake(pows[k]);arm();say(`${POWERS[k][1]}. Next at ${at}.`);return}
+  if(!look.powers[k]){shake(pows[k]);arm();say(`${POWERS[k][1]}. Next at ${look.due[k]}.`);return}
   if(k===FRESH){x.count_power(h,k,0,0);draw();picks.forEach((p,i)=>{p.classList.remove('new');void p.offsetWidth;p.classList.add('new');note(look.tray[i],i*.07)});say('Three new buttons.');return}
   if(armed===k){arm();say('');return}
   if(!look.cells.some(Boolean)){shake(pows[k]);say('The board is empty.');return}
