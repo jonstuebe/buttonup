@@ -148,7 +148,7 @@ main>.acts{flex-wrap:nowrap}
 <li><span class="peek" id="h2"></span><p><b>Light a path</b>Three or more in order light up. Tap to clear, or keep growing for more points.</p></li>
 <li><span class="peek" id="h3"></span><p><b>Follow the rings</b>Where your picked button fits: dotted makes a link, filled lights a path.</p></li></ul>
 <p>If a path forks, tap the other branch to light it instead. The game ends when the board is full and nothing can save you.</p>
-<p><b>Challenge</b>Each level has a goal and only so many buttons. Use fewer to earn more stars.</p>
+<p><b>Challenge</b>Each level has a goal and only so many buttons. Use fewer to earn more stars. Where the goal is the buttons already there, those glow blue.</p>
 <h3>Power-ups, earned as you score in Classic</h3><div class="kit"><span><i id="k0"></i>Three new buttons</span><span><i id="k1"></i>Remove a button</span><span><i id="k2"></i>Switch two, or move one</span></div></dialog>
 <dialog class="sheet" id="settings" aria-labelledby="sh"><div class="bar"><h2 id="sh">Settings</h2><button id="snd">Sound on</button><button class="done" id="done">Done</button></div><button class="wide" id="again">New game</button></dialog>
 <dialog class="sheet" id="card" aria-labelledby="ch"><div class="bar"><h2 id="ch"></h2><button id="no">Not now</button></div><p class="big" id="cg"></p><ul id="ct"></ul><button class="wide" id="go" autofocus>Play</button><button class="wide" id="over">Start over</button></dialog>
@@ -264,8 +264,8 @@ function draw(...fresh){
   cells.forEach((c,i)=>{const v=look.cells[i],p=path[i];
     if(c.dataset.v!==String(v)){c.dataset.v=v;c.innerHTML=v?btn(v):''}
     c.hidden=i%SIDE>=side||i>=side*SIDE;
-    c.classList.toggle('new',fresh.includes(i));c.classList.toggle('lit',!!p);
-    c.setAttribute('aria-label',`Row ${(i/SIDE|0)+1}, column ${i%SIDE+1}: ${v===STONE?'rock':v||'empty'}${p?`, in a lit path of ${p.cells.length}${look.level?'':` for ${p.points} points`}`:''}`)});
+    c.classList.toggle('new',fresh.includes(i));c.classList.toggle('lit',!!p);const first=look.starts.includes(i);c.classList.toggle('first',first);
+    c.setAttribute('aria-label',`Row ${(i/SIDE|0)+1}, column ${i%SIDE+1}: ${v===STONE?'rock':v||'empty'}${first?', a starting button':''}${p?`, in a lit path of ${p.cells.length}${look.level?'':` for ${p.points} points`}`:''}`)});
   const keys=new Set(look.lit.map(p=>p.cells.join()));
   $('sew').innerHTML=look.links.map(l=>link(l.from,l.to)).join('')+look.lit.map(p=>lit(p.cells,look.cells,!litKeys.has(p.cells.join()))).join('');
   litKeys=keys;
@@ -277,7 +277,9 @@ function draw(...fresh){
   const lv=look.level;if(sel>=look.tray.length)sel=0;
   $('where').textContent=lv?`Level ${lv}`:'Classic';$('back').setAttribute('aria-label',lv?'Trail':'Home');
   $('n0').textContent=lv?'Done':'Score';$('n1').textContent=lv?'Buttons':'Best';$('score').textContent=lv?`${look.done}/${look.goal}`:look.score;$('best').textContent=lv?look.spare:look.best;
-  $('tape').hidden=!!lv;$('goal').hidden=!lv;$('goal').textContent=lv?leftOf(look):'';$('tray').classList.toggle('spent',!!lv&&!look.spare);
+  $('tape').hidden=!!lv;$('goal').hidden=!lv;$('goal').textContent=lv?leftOf(look):'';$('goal').classList.toggle('firsts',look.starts.length>0);
+  // Starting buttons glow, and more as fewer are left.
+  $('grid').style.setProperty('--glow',1-.45*(look.starts.length-1)/Math.max(1,look.goal-1));$('tray').classList.toggle('spent',!!lv&&!look.spare);
   keep(lv?'trail':'blood');if(look.won)award(look);
   $('eu').textContent=`Undo (${look.undos})`;$('undo').querySelector('b').textContent=look.undos;$('undo').setAttribute('aria-label',`Undo, ${look.undos} left`);
   pows.forEach((p,k)=>{const n=look.powers[k];p.querySelector('b').textContent=n||'';p.classList.toggle('have',n>0);p.classList.toggle('next',!lv&&k===look.next);p.style.setProperty('--t',look.toward);

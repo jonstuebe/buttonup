@@ -122,6 +122,27 @@ test "the starting buttons are the goal where there's no length, however they go
     assert won(t)
 }
 
+test "the look points out the starting buttons still there, and follows one that is switched" {
+    let g = Game.new(9, 0)
+    g.table = set_out(9)
+    assert g.look().starts.len() == g.table.first
+    assert g.table.cells[2].id == 1 && g.table.cells[0] == NO_TILE
+    assert place(mut g.table, 0, 1)
+    assert g.look().starts.contains(2) && !g.look().starts.contains(1)
+    assert power(mut g.table, SWITCH, 2, 0)
+    assert g.look().starts.contains(0) && !g.look().starts.contains(2)
+    let before = g.look().starts.len()
+    assert power(mut g.table, SNIP, 0, 0)
+    assert !g.look().starts.contains(0) && g.look().starts.len() == before - 1
+}
+
+test "no starting buttons are pointed out where the goal is paths" {
+    let g = Game.new(9, 0)
+    g.table = set_out(14)
+    assert g.table.first > 0
+    assert g.look().starts.is_empty()
+}
+
 test "the buttons run out, and then the level is lost unless a lit path reaches the goal" {
     let t = set_out(1)
     t.placed = level(1).buttons - 1

@@ -123,6 +123,8 @@ pub struct Look {
     pub length: u64
     pub goal: u64
     pub done: u64
+    /// The cells of the starting tiles still to clear, where clearing them is the goal.
+    pub starts: Vec<u64>
     pub spare: u64
     pub placed: u64
     /// The most buttons that still earn three stars, and two.
@@ -535,6 +537,7 @@ pub fn Game.look(g: Game) -> Look {
         length: level(g.table.level).length
         goal: goal(g.table)
         done: done(g.table)
+        starts: starts(g.table)
         spare: spare(g.table)
         placed: g.table.placed
         three: level(g.table.level).three

@@ -17,6 +17,11 @@
 .world .near::before{width:60cqw;height:60cqw;border:4px dotted color-mix(in srgb,var(--h) 80%,#fff);background:#0a2b2373;box-shadow:0 0 0 3px #0a2b2373,0 0 14px 2px color-mix(in srgb,var(--h) 55%,#0000);animation:breathe 1.6s ease-in-out infinite}
 .world .joins::before{width:74cqw;height:74cqw;border:4px solid #fff6cf;background:radial-gradient(circle,color-mix(in srgb,var(--h) 55%,#fff) 0,var(--h) 70%);box-shadow:0 0 0 3px #0a2b2380,0 0 20px 5px color-mix(in srgb,var(--h) 75%,#0000);animation:breathe 1.6s ease-in-out infinite}
 .world .grid .joins:not(:has(.btn))::after{content:"";grid-area:1/1;width:74cqw;height:74cqw;border-radius:50%;border:4px solid #fff6cf;opacity:0;pointer-events:none;animation:ripple 1.6s ease-out infinite}
+/* A starting button still to clear, where that's the goal. Only the halo's opacity moves, slowly enough to hardly notice. */
+.world .first{isolation:isolate}
+.world .first .btn{filter:drop-shadow(0 0 1.5px rgb(201 251 255/var(--glow))) drop-shadow(0 0 4px rgb(143 244 255/var(--glow)))}
+.world .grid .first::after{content:"";grid-area:1/1;z-index:-1;width:128cqw;height:128cqw;margin:-14cqw;border-radius:50%;background:radial-gradient(circle closest-side,rgb(143 244 255/calc(var(--glow)*.9)) 55%,rgb(143 244 255/calc(var(--glow)*.4)) 76%,#8ff4ff00);pointer-events:none;animation:moonlit 8s ease-in-out infinite}
+@keyframes moonlit{50%{opacity:.72}}
 @keyframes breathe{50%{scale:1.12}}@keyframes ripple{from{opacity:.8}to{opacity:0;scale:1.5}}
 .world .btn{width:90cqw;height:88cqw;isolation:isolate;background:none;border-radius:45%;font-size:44cqw;padding-bottom:12cqw}
 .world .btn::before{content:"";position:absolute;z-index:-2;left:31%;right:31%;bottom:0;height:42%;border-radius:20% 20% 44% 44%;background:linear-gradient(90deg,#fff6dd 55%,#dcc79c);box-shadow:0 2px 0 #1d4a2c80}
@@ -62,6 +67,7 @@
 /* ---------- level ---------- */
 .home{width:44px;height:44px;flex:none;border-radius:22px;display:grid;place-items:center;background:var(--pill);color:var(--pilli)}.home svg{width:24px;height:24px}
 .goal{grid-area:tape;justify-self:center;max-width:100%;margin:0;padding:5px 16px;border-radius:16px;background:#0d2f2dcc;text-align:center}
+.goal.firsts::after{content:"";display:inline-block;width:12px;height:12px;margin:0 3px 0 11px;vertical-align:-1px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #8ff4ff,0 0 8px 3px #8ff4ff}
 .tray.spent{opacity:.4}
 #end .stars{font-size:54px;line-height:1.25;height:1.25em;display:flex;justify-content:center;gap:4px}#end .star{animation:star .5s cubic-bezier(.3,1.6,.6,1) both}#end .star:nth-child(2){animation-delay:.22s}#end .star:nth-child(3){animation-delay:.44s}@keyframes star{from{scale:0;rotate:-90deg}}#end .star.none{fill:#ead9b3;stroke:#b79a6b}
 #card p{margin:0 0 10px;font-weight:400}#card .big{font-weight:600;font-size:19px}#card ul{margin:0 0 12px;padding-left:20px;font-weight:400;line-height:1.5}

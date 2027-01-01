@@ -169,9 +169,16 @@ pub fn goal(t: Table) -> u64 {
 pub fn done(t: Table) -> u64 {
     let l = level(t.level)
     if l.length > 0 { return std.num.min(t.hits, l.count) }
-    let still: u64 = 0
-    for c in t.cells { if c.id >= 1 && c.id <= t.first { still += 1 } }
+    let still = starts(t).len()
     if t.first > still { t.first - still } else { 0 }
+}
+
+/// The cells of the starting buttons that are still there, wherever a switch put them. None where the goal is paths.
+pub fn starts(t: Table) -> Vec<u64> {
+    let at: Vec<u64> = []
+    if level(t.level).length > 0 { return at }
+    for i in 0..CELLS { if t.cells[i].id >= 1 && t.cells[i].id <= t.first { at.push(i) } }
+    at
 }
 
 pub fn won(t: Table) -> bool { t.level > 0 && done(t) == goal(t) }
