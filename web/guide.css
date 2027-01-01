@@ -1,15 +1,15 @@
 /* The field guide, its two buttons, and the notice for a new badge. */
 #home .guide{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 18px 0 14px;border-radius:22px;background:#0d2f2de0;color:#fff3cf;margin-top:4px}
 .guide svg{width:24px;height:24px;flex:none}
-#guide{padding-top:0}#guide .bar{position:sticky;top:0;z-index:1;margin:0 -16px;padding:14px 16px 10px;background:#fff}
+#guide{padding-top:0}#guide .bar{position:sticky;top:0;z-index:1;margin:0 -16px;padding:14px 16px 10px;background:var(--paper) 0 0/320px #fbf0d6}
 #guide h3{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:6px 0 10px;font-size:17px}#guide h3 span{font-size:14px;font-weight:400}
 #guide ul{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:14px 12px}#guide p{margin:0;font-weight:400;font-size:14px;line-height:1.35}#guide b{display:block;font-weight:600;font-size:16px;line-height:1.25}
 #gf{grid-template-columns:1fr 1fr}#gf b{margin:8px 0 2px}
-.pic{display:grid;place-items:center;border-radius:30px 24px 32px 22px;background:radial-gradient(circle,#6db05a 0 2px,#0000 3px) 0 0/23px 19px,#4b8f4a;box-shadow:inset 0 0 0 4px #63a655}.pic svg{display:block;width:min(74%,120px);margin:12px 0}
+.pic{display:grid;place-items:center;border-radius:30px 24px 32px 22px;background:radial-gradient(#0000 40%,#123f2e80),var(--moss) 0 0/260px #4b8f4a;box-shadow:inset 0 0 0 3px #8fcb6a59,0 0 0 3px #7a4f34}.pic svg{display:block;width:min(74%,120px);margin:12px 0}
 .unmet .pic svg{filter:brightness(0);opacity:.42}
 #gb li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center}
 .knob{width:44px;height:44px;fill:color-mix(in srgb,var(--c),#3a1230 38%)}.knob .top{fill:var(--c)}.knob .rim{fill:none;stroke:color-mix(in srgb,var(--c),#3a1230 38%);stroke-width:2}
-#gb .unmet .knob{fill:#c3bccf}#gb .unmet .top{fill:#e6e1ed}#gb .unmet .rim{stroke:#c3bccf}#gb .unmet g{fill:#9a91aa}
+#gb .unmet .knob{fill:#c9b084}#gb .unmet .top{fill:#ead9b3}#gb .unmet .rim{stroke:#c9b084}#gb .unmet g{fill:#a58a5c}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* A tap goes through it, and a script keeps it off the board. */
 #notice{position:fixed;z-index:31;width:max-content;max-width:calc(100vw - 20px);transform:translateX(-50%);pointer-events:none}

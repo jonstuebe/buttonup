@@ -106,7 +106,7 @@ main>.acts{flex-wrap:nowrap}
 #help li{display:grid;grid-template-columns:168px minmax(0,1fr);gap:14px;align-items:center}
 #help p{margin:0;font-weight:400;font-size:15px;line-height:1.4}#help b{display:block;font-weight:600;font-size:16px}
 #help .peek{margin:0}
-#help{max-height:94dvh;padding-bottom:14px}#help h3{font-size:16px;margin:12px 0 0}
+#help h3{font-size:16px;margin:12px 0 0}
 .kit{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px;text-align:center;font-weight:400;font-size:14px}.kit span{display:grid;justify-items:center;align-content:start;gap:4px}
 .kit i{display:grid;place-items:center;width:34px;height:34px;border-radius:17px;background:var(--c);color:var(--i)}.kit svg{width:20px;height:20px}
 .wide:disabled{opacity:.45;cursor:default}
@@ -142,7 +142,7 @@ main>.acts{flex-wrap:nowrap}
 <dialog class="sheet" id="help" aria-labelledby="hh"><div class="bar"><h2 id="hh">How to play</h2><button class="done" id="got">Got it</button></div>
 <ul><li><span class="peek" id="h1"></span><p><b>Count up</b>Place buttons so neighbors go in order, never diagonal.</p></li>
 <li><span class="peek" id="h2"></span><p><b>Light a path</b>Three or more in order light up. Tap to clear, or keep growing for more points.</p></li>
-<li><span class="peek" id="h3"></span><p><b>Follow the rings</b>Where your picked button fits: dashed makes a link, filled lights a path.</p></li></ul>
+<li><span class="peek" id="h3"></span><p><b>Follow the rings</b>Where your picked button fits: dotted makes a link, filled lights a path.</p></li></ul>
 <p>If a path forks, tap the other branch to light it instead. The game ends when the board is full and nothing can save you.</p>
 <p><b>Challenge</b>Each level has a goal and only so many buttons. Use fewer to earn more stars.</p>
 <h3>Power-ups, earned as you score in Classic</h3><div class="kit"><span><i id="k0"></i>Three new buttons</span><span><i id="k1"></i>Remove a button</span><span><i id="k2"></i>Switch two, or move one</span></div></dialog>
@@ -163,9 +163,9 @@ const raw=k=>{try{return localStorage.getItem('count-'+k)}catch{return null}};
 const load=k=>{try{return JSON.parse(raw(k))}catch{return null}};
 const save=(k,v)=>{try{localStorage.setItem('count-'+k,JSON.stringify(v))}catch{}};
 // The levels' names. Everything else about them is in game/levels.blood.
-const NAMES=['First steps','Longer strides','Six in a row','Spring cleaning','The long way round','Snug','Tight squeeze','Slim pickings','Rocky patch','One to nine',
-  'Pick of two','Six little paths','Cozy corner','Two long walks','One at a time','Four at least','Close-knit','Any four will do','Few and far','Up to eight',
-  'Over the stones','Weeding','Stepping stones','Full basket','Bookends','Old friends','Lost and found','Pocket garden','Come what may','The big button'];
+const NAMES=['First steps','Longer strides','Six in a row','Spring cleaning','The long way round','Snug','Tight squeeze','Slim pickings','Toadstool','One to nine',
+  'Pick of two','Six little paths','Heart of the woods','Two long walks','One at a time','Four at least','Slowly does it','Any four will do','Few and far','In full bloom',
+  'Over the stones','Rocky patch','Stepping stones','Full basket','Bookends','Old friends','Flutter by','Pocket garden','Come what may','The big button'];
 // Each level's stars, 0 to 3, whatever the save holds. `mine` keeps them for the visit when storage is blocked,
 // and the higher count wins when another tab has saved some too.
 let mine=[];

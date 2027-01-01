@@ -558,13 +558,18 @@ priv fn sound(t: Table) -> bool {
     true
 }
 
-/// Whether a level's table could have come from playing that level. Its goal counts starting tiles by their ids.
+/// Whether a level's table could have come from playing that level, as it's laid out now. Its goal counts
+/// starting tiles by their ids, so each must still have its number, and its place unless a switch moved it.
 priv fn sound_level(t: Table) -> bool {
     let start = set_out(t.level)
     if t.first != start.first || t.hits > level(t.level).count { return false }
     let seen = Set.new<u64>()
     for i in 0..CELLS {
         let c = t.cells[i]
+        if c.id >= 1 && c.id <= t.first {
+            if t.used[SWITCH] == 0 && c != start.cells[i] { return false }
+            if !start.cells.contains(c) { return false }
+        }
         if (c.value == STONE) != (start.cells[i].value == STONE) { return false }
         if c.value == 0 || c.value == STONE {
             if c.id != 0 { return false }

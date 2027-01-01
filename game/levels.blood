@@ -50,25 +50,45 @@ priv fn describe(n: u64) -> Level {
         6 => Level { side: 5, count: 5, buttons: 24, three: 16, two: 19 }
         7 => Level { side: 5, top: 7, count: 2, length: 7, buttons: 28, three: 15, two: 21, kit: [0, 0, 1] }
         8 => Level { tray: 2, top: 7, length: 6, buttons: 34, three: 21, two: 27, kit: [1, 0, 0] }
+        // A mushroom to clear away. From here, every third or fourth level is a picture made of buttons.
         9 => Level {
-            ready: 4, top: 8, count: 4, length: 5, buttons: 36, three: 28, two: 32, kit: [0, 1, 1]
-            board: "....../.#..#./....../....../.#..#./......"
+            length: 0, buttons: 34, three: 22, two: 28, kit: [0, 1, 1]
+            board: "..44../.5..5./3....3/445544/..33../..33.."
         }
-        10 => Level { side: 5, top: 9, count: 2, length: 9, buttons: 36, three: 22, two: 29, kit: [1, 1, 1] }
+        10 => Level {
+            top: 9, count: 2, length: 9, buttons: 36, three: 25, two: 29, kit: [1, 1, 1]
+            board: "1....9/....../....../....../....../9....1"
+        }
 
         // Two buttons to pick from, and then just one.
         11 => Level { tray: 2, length: 4, buttons: 24, three: 16, two: 19 }
         12 => Level { tray: 2, count: 6, length: 4, buttons: 39, three: 29, two: 34, kit: [1, 0, 0] }
-        13 => Level { tray: 2, side: 5, length: 5, buttons: 24, three: 17, two: 20, kit: [0, 1, 0] }
-        14 => Level { tray: 2, top: 8, count: 2, length: 8, buttons: 34, three: 26, two: 30, kit: [1, 0, 1] }
+        // A heart.
+        13 => Level {
+            tray: 2, side: 5, length: 0, buttons: 25, three: 15, two: 19, kit: [1, 1, 0]
+            board: ".3.4../1.6.2./5...5./.2.1../..4.../......"
+        }
+        // Both walks are begun, from the middle.
+        14 => Level {
+            tray: 2, top: 8, count: 2, length: 8, buttons: 34, three: 28, two: 30, kit: [1, 0, 1]
+            board: "....../..45../....../....../..54../......"
+        }
         15 => Level { tray: 1, count: 4, length: 5, buttons: 35, three: 31, two: 33, kit: [1, 0, 0] }
 
         // Paths need four to light.
         16 => Level { ready: 4, length: 4, buttons: 20, three: 16, two: 18 }
-        17 => Level { ready: 4, side: 5, count: 5, length: 4, buttons: 34, three: 26, two: 30, kit: [0, 1, 0] }
+        // A snail. Its shell starts with three in a row and so does its foot, each a button short of lighting.
+        17 => Level {
+            ready: 4, length: 0, buttons: 42, three: 23, two: 28, kit: [0, 1, 0]
+            board: ".345../4...4./3.65.6/4....3/.4.123/......"
+        }
         18 => Level { ready: 4, top: 9, count: 6, length: 4, buttons: 34, three: 31, two: 32, kit: [0, 0, 1] }
         19 => Level { ready: 4, tray: 2, count: 4, length: 6, buttons: 32, three: 28, two: 30, kit: [1, 0, 0] }
-        20 => Level { ready: 4, top: 8, length: 8, buttons: 32, three: 28, two: 30, kit: [1, 0, 1] }
+        // A flower, with a stone in the middle.
+        20 => Level {
+            ready: 4, top: 8, length: 0, buttons: 52, three: 25, two: 34, kit: [1, 1, 1]
+            board: "..66../.4##4./.3##3./..44../...1../..2.2."
+        }
 
         // Stone, and buttons that are already there.
         21 => Level {
@@ -76,16 +96,17 @@ priv fn describe(n: u64) -> Level {
             board: "..#.../..#.../....../....../...#../...#.."
         }
         22 => Level {
-            length: 0, buttons: 61, three: 24, two: 41, kit: [0, 1, 0]
-            board: "1.#..4/..#.2./5....3/2....6/.4.#../3..#.1"
+            ready: 4, top: 8, count: 4, length: 5, buttons: 38, three: 30, two: 33, kit: [0, 1, 1]
+            board: "....../.#..#./....../....../.#..#./......"
         }
         23 => Level {
             top: 7, length: 6, buttons: 36, three: 26, two: 31, kit: [1, 0, 1]
             board: "..#.../....../.....#/#...../....../...#.."
         }
+        // A basket, with its handle.
         24 => Level {
-            side: 5, length: 0, buttons: 24, three: 18, two: 21, kit: [0, 1, 1]
-            board: "1.4.6./.3.2../5...1./.6.4../2.5.3./......"
+            side: 5, length: 0, buttons: 30, three: 20, two: 24, kit: [0, 1, 1]
+            board: ".252../4...4./13613./62524./....../......"
         }
         25 => Level {
             count: 4, length: 6, buttons: 32, three: 28, two: 30, kit: [0, 1, 0]
@@ -97,19 +118,20 @@ priv fn describe(n: u64) -> Level {
             ready: 4, count: 4, length: 4, buttons: 34, three: 21, two: 27
             board: "#.3..#/....../2....5/5....2/....../#..3.#"
         }
+        // A butterfly. Its stone body keeps the wings apart.
         27 => Level {
-            tray: 2, length: 0, buttons: 51, three: 27, two: 38, kit: [1, 1, 0]
-            board: "#1..6#/....../5.#..2/2..#.5/....../#6..1#"
+            tray: 2, length: 0, buttons: 28, three: 18, two: 22, kit: [1, 0, 0]
+            board: "54..45/4.##.4/.3##3./.6##6./5.##.5/.4..4."
         }
         28 => Level { side: 4, length: 5, buttons: 29, three: 19, two: 24, kit: [1, 1, 1] }
         29 => Level {
             tray: 1, ready: 4, count: 4, length: 4, buttons: 26, three: 21, two: 23, kit: [1, 1, 1]
             board: "....../.#..../....#./.#..../....#./......"
         }
-        // The board is a big button, with four holes in the middle.
+        // The board is a big button, with its rim to clear and four holes in the middle.
         30 => Level {
-            top: 9, count: 2, length: 9, buttons: 55, three: 29, two: 41, kit: [3, 3, 3]
-            board: "....../....../..##../..##../....../......"
+            top: 9, length: 0, buttons: 60, three: 46, two: 53, kit: [3, 3, 3]
+            board: ".1357./8....2/6.##.4/4.##.6/2....8/.7531."
         }
         _ => Level { buttons: 18, three: 10, two: 13 }
     }

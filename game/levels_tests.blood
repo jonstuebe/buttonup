@@ -65,7 +65,7 @@ test "a level deals the same every time, and levels differ" {
 }
 
 test "nothing is placed on stone, and it can't be removed or switched" {
-    let t = set_out(9)
+    let t = set_out(22)
     assert t.cells[7].value == STONE
     let before = t.clone()
     assert !place(mut t, 0, 7)
@@ -78,7 +78,7 @@ test "nothing is placed on stone, and it can't be removed or switched" {
 }
 
 test "a path next to stone ends at 9" {
-    let t = set_out(10)
+    let t = set_out(7)
     grow(mut t, [0, 0, 7, 8, 9])
     assert t.cells[5].value == STONE
     assert lit(t)[0].cells == [2, 3, 4]
@@ -99,7 +99,7 @@ test "only paths long enough count for the goal" {
 }
 
 test "where paths need four, three don't light" {
-    let t = set_out(9)
+    let t = set_out(16)
     grow(mut t, [1, 2, 3])
     assert lit(t).is_empty()
     assert tap(mut t, 0) is .Nothing
@@ -285,7 +285,7 @@ test "a level save that play couldn't have made starts a new game" {
     let walled = good.clone()
     walled.cells[1] = Tile { value: STONE, id: 0 }
     assert refused(walled)
-    let open = set_out(9)
+    let open = set_out(22)
     assert !refused(open)
     open.cells[7] = NO_TILE
     assert refused(open)
@@ -307,4 +307,80 @@ test "more starting buttons than there were count as none done" {
     let t = set_out(4)
     for i in 0..CELLS { t.cells[i] = Tile { value: 1, id: 1 } }
     assert done(t) == 0
+}
+
+test "buttons to clear away come back at least every four levels, from level 9 or 10 on" {
+    let last: u64 = 6
+    for n in 7..=LEVELS {
+        if level(n).length == 0 { last = n }
+        assert n - last < 4
+    }
+}
+
+/// Level `n` as a page with another layout would have started it: `slots` to pick from, and every cell in `board`.
+priv fn laid(n: u64, slots: u64, board: str) -> Table {
+    let t = bare(level(n).seed)
+    t.level = n
+    let at: u64 = 0
+    for i in 0..board.len() {
+        let c = board.byte(i)
+        if c == '/' { continue }
+        if c == '#' { t.cells[at] = Tile { value: STONE, id: 0 } }
+        if c >= '1' && c <= '9' {
+            t.cells[at] = Tile { value: (c - '0').to_u64(), id: t.next_id }
+            t.next_id += 1
+            t.first += 1
+        }
+        at += 1
+    }
+    fill_tray(mut t, slots)
+    t
+}
+
+/// The save of a game of `t` after a button is placed in the first open cell.
+priv fn begun(t: Table) -> str {
+    let after = t.clone()
+    let at = CELLS
+    for i in 0..CELLS { if at == CELLS && t.cells[i].value == 0 { at = i } }
+    // Placed as in Classic, as today's rules for the level may not fit this board.
+    after.level = 0
+    assert place(mut after, 0, at)
+    after.level = t.level
+    let before = t.clone()
+    std.json.encode(Game { table: move after, past: [move before], undos: UNDOS, best: 0 })
+}
+
+test "a half-played level from before its layout changed isn't picked up" {
+    // A level laid out as it is now is picked up, so it's the old layouts that stop the rest.
+    let now = begun(laid(4, 3, "2..5.1/....../.6..3./....../4..1.6/..3..."))
+    assert Game.resume(9, now).table.level == 4
+    let small = ".....#/.....#/.....#/.....#/.....#/######"
+    let empty = "....../....../....../....../....../......"
+    for old in [
+        begun(laid(9, 3, "....../.#..#./....../....../.#..#./......"))
+        begun(laid(10, 3, small))
+        begun(laid(13, 2, small))
+        begun(laid(14, 2, empty))
+        begun(laid(17, 3, small))
+        begun(laid(20, 3, empty))
+        begun(laid(22, 3, "1.#..4/..#.2./5....3/2....6/.4.#../3..#.1"))
+        begun(laid(24, 3, "1.4.6#/.3.2.#/5...1#/.6.4.#/2.5.3#/######"))
+        begun(laid(27, 2, "#1..6#/....../5.#..2/2..#.5/....../#6..1#"))
+        begun(laid(30, 3, "....../....../..##../..##../....../......"))
+    ] { assert Game.resume(9, old) == Game.new(9, 0) }
+}
+
+test "a save with other starting buttons than the level's is turned down, unless a switch moved them" {
+    // The same number of buttons in the same places, but the first is a 1 here and a 2 in the level.
+    let other = laid(4, 3, "1..5.1/....../.6..3./....../4..1.6/..3...")
+    assert other.first == set_out(4).first
+    assert refused(other)
+    assert refused(laid(4, 3, ".2.5.1/....../.6..3./....../4..1.6/..3..."))
+    let t = set_out(9)
+    assert t.cells[2].id == 1 && t.cells[0] == NO_TILE
+    assert power(mut t, SWITCH, 2, 0)
+    assert t.cells[0].id == 1
+    assert !refused(t)
+    t.cells[0].value += 1
+    assert refused(t)
 }

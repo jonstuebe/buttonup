@@ -1,20 +1,31 @@
+/* Painted in Blood by art/forest_tiles.blood. Tiles are twice the size they're shown at. */
+:root{--moss:url(textures/moss.webp);--litter:url(textures/litter.webp);--board:url(textures/board.webp);--pine1:url(textures/pine1.webp);--pine2:url(textures/pine2.webp);--pine3:url(textures/pine3.webp);--bark:url(textures/bark.webp);--paper:url(textures/paper.webp);--dirt:url(textures/dirt.webp);--frame:url(textures/frame.webp)}
 /* The forest. --c1 to --c9 are the colors of the numbers and --i1 to --i9 the ink on them. Links are drawn as
    paths .l1 and .l2, and a lit path as .r1, .r2 and .r3 with a .step between buttons. */
 .world{--across:6;--c1:#fff0b0;--i1:#3a1a20;--c2:#ffd045;--i2:#3a1a20;--c3:#ff9c3d;--i3:#3a1a20;--c4:#f4693c;--i4:#2b0d10;--c5:#dc4150;--i5:#ffffff;--c6:#cc57a0;--i6:#ffffff;--c7:#9b6bd6;--i7:#ffffff;--c8:#5f86e6;--i8:#ffffff;--c9:#46c0cc;--i9:#123238;
  --body:700 16px/1.3 "Baloo 2",ui-rounded,sans-serif;--title:400 30px/1 Caprasimo,Georgia,serif;--digit:400 16px/1 Caprasimo,Georgia,serif;--ink:#fff3cf;--dot:#9fce7f;--aim:#fff3cf;--tag:#fff3cf;--tagi:#173f38;--pill:#fff3cf;--pilli:#173f38;--head:70px;
- background:#16443f;color:#fff3cf}
+ background:linear-gradient(#16443f33,#0b2a2880),var(--litter) 50% 0/320px #16443f;color:#fff3cf}
 .world .decor svg{position:absolute;left:50%;top:0;width:1600px;height:900px;margin-left:-800px}
 .world .tape{background:#0d2f2dcc;border-radius:16px}.world .tape span{border-radius:13px 13px 7px 7px}
-.world .board{border-radius:44px 32px 48px 30px/34px 46px 30px 50px;background:radial-gradient(circle,#6db05a 0 2px,#0000 3px) 0 0/23px 19px,radial-gradient(circle,#3a7a3f 0 3px,#0000 4px) 9px 7px/31px 27px,#4b8f4a;box-shadow:inset 0 0 0 5px #63a655,0 9px 0 #5b3d2b,0 20px 24px #06201e99}
-.world .near::before{border:4px dotted var(--h)}
-.world .joins::before{background:color-mix(in srgb,var(--h) 60%,#ffffff80)}
+.world .board{isolation:isolate}
+.world .board::before{content:"";position:absolute;z-index:-1;inset:-3.75% -3.75% -6.875%;background:var(--board) 0 0/100% 100%;filter:drop-shadow(0 12px 12px #06201e99)}
+.peek .board{border-radius:20px!important;background:var(--moss) 0 0/260px #357547;box-shadow:inset 0 0 0 3px #8fcb6a59,0 4px 0 #5b3d2b}
+/* Places are squares of lighter and darker moss, like a mown lawn. Nothing round: a mound with a dot looks like something else. */
+.world .board::after{content:"";position:absolute;z-index:-1;inset:10px;border-radius:34px;background:repeating-conic-gradient(#08291f5c 0 25%,#c9f0860f 0 50%) 0 0/calc(200%/var(--across)) calc(200%/var(--across))}
+.world .cell:not(.near,.joins,.aim)::before{display:none}
+/* Where the picked button fits: a dotted ring makes a link, and a full one lights a path. They breathe. */
+.world .near::before{width:60cqw;height:60cqw;border:4px dotted color-mix(in srgb,var(--h) 80%,#fff);background:#0a2b2373;box-shadow:0 0 0 3px #0a2b2373,0 0 14px 2px color-mix(in srgb,var(--h) 55%,#0000);animation:breathe 1.6s ease-in-out infinite}
+.world .joins::before{width:74cqw;height:74cqw;border:4px solid #fff6cf;background:radial-gradient(circle,color-mix(in srgb,var(--h) 55%,#fff) 0,var(--h) 70%);box-shadow:0 0 0 3px #0a2b2380,0 0 20px 5px color-mix(in srgb,var(--h) 75%,#0000);animation:breathe 1.6s ease-in-out infinite}
+.world .grid .joins:not(:has(.btn))::after{content:"";grid-area:1/1;width:74cqw;height:74cqw;border-radius:50%;border:4px solid #fff6cf;opacity:0;pointer-events:none;animation:ripple 1.6s ease-out infinite}
+@keyframes breathe{50%{scale:1.12}}@keyframes ripple{from{opacity:.8}to{opacity:0;scale:1.5}}
 .world .btn{width:90cqw;height:88cqw;isolation:isolate;background:none;border-radius:45%;font-size:44cqw;padding-bottom:12cqw}
 .world .btn::before{content:"";position:absolute;z-index:-2;left:31%;right:31%;bottom:0;height:42%;border-radius:20% 20% 44% 44%;background:linear-gradient(90deg,#fff6dd 55%,#dcc79c);box-shadow:0 2px 0 #1d4a2c80}
 .world .btn::after{content:"";position:absolute;z-index:-1;left:1%;right:1%;top:3%;height:76%;border-radius:50% 50% 42% 42%/66% 66% 34% 34%;background:radial-gradient(circle at 17% 52%,#fffc 0 6%,#0000 7%),radial-gradient(circle at 30% 17%,#fffc 0 5%,#0000 6%),radial-gradient(circle at 72% 14%,#fffc 0 6%,#0000 7%),radial-gradient(circle at 86% 50%,#fffc 0 5%,#0000 6%),linear-gradient(#ffffff40,#fff0 50%),var(--c);box-shadow:inset 0 -4px 0 color-mix(in srgb,var(--c),#3a1230 32%)}
 .world .l1{stroke:#1f5230;stroke-width:17;stroke-linecap:round}.world .l2{stroke:#fff3cf;stroke-width:8;stroke-linecap:round}
 .world .r1{stroke:#ffe27a59;stroke-width:114;stroke-linecap:round}.world .r2{stroke:#ffe27a;stroke-width:96;stroke-linecap:round}.world .r3{stroke:#fff6cf;stroke-width:80;stroke-linecap:round}
 .world .step{stroke:var(--c);stroke-width:20}
-.world .tray{gap:14px;padding:6px 34px 12px;background:linear-gradient(#0000 52%,#8d5b3c 0 62%,#744730 0);border-radius:0 0 22px 22px}
+.world .tray{gap:14px;padding:6px 34px 12px;position:relative;isolation:isolate}
+.world .tray::before{content:"";position:absolute;z-index:-1;inset:50% 0 0;border-radius:12px 9px 20px 24px/10px 12px 22px 20px;background:linear-gradient(#ffe2b038 0 4px,#0000 9px 50%,#2a140a8c),var(--bark) 0 0/300px #744730;box-shadow:0 7px 14px #06201e8c}
 .world .tray .cell{width:76px;height:76px}
 .world .tray .on{background:radial-gradient(circle,#ffe27a 0 62%,#ffe27a66 63% 70%,#0000 71%)}
 
@@ -28,12 +39,14 @@
 #home h1{font:var(--title);font-size:clamp(46px,14vw,76px);line-height:1;margin:0;text-shadow:0 4px 0 #0d2f2d}
 #home>p{margin:0 0 10px;font-size:18px}
 #home .snail{width:96px;margin-bottom:-6px}
-.mode{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:14px;width:min(calc(100vw - 32px),400px);padding:14px 18px 14px 12px;border-radius:30px 24px 32px 22px;text-align:left;background:#4b8f4a;box-shadow:inset 0 0 0 4px #63a655,0 7px 0 #5b3d2b,0 16px 22px #06201e99;color:#fff}
+.mode{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:14px;width:min(calc(100vw - 32px),400px);padding:14px 18px 14px 12px;border-radius:30px 24px 32px 22px;text-align:left;position:relative;isolation:isolate;color:#fff;text-shadow:0 1px 2px #0d2f2dcc}
+.mode::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:linear-gradient(90deg,#1d4f2f40,#1d4f2f99),var(--moss) 0 0/300px #4b8f4a;box-shadow:inset 0 0 0 4px #8fcb6a59}
+.mode::after{content:"";position:absolute;z-index:-2;box-shadow:0 10px 22px #06201e99;inset:50% 0 -9px;border-radius:0 0 32px 22px;background:linear-gradient(#0000 60%,#2a140a80),var(--bark) 0 0/260px #5b3d2b}.mode .btn{text-shadow:none}
 .mode:active{translate:0 3px}.mode .cell{width:74px;height:74px}.mode .cell::before{display:none}
 .mode b{display:block;font:var(--title);font-size:27px;line-height:1.1;color:#fff3cf}.mode small{display:block;font-size:16px;line-height:1.25}.mode small+small{margin-top:4px;color:#ffe27a}
 
 /* ---------- trail ---------- */
-#map{overflow:hidden auto;overscroll-behavior:contain;background:#16443f;touch-action:pan-y;scrollbar-width:none}#map::-webkit-scrollbar{display:none}
+#map{overflow:hidden auto;overscroll-behavior:contain;background:#1b4f3c;touch-action:pan-y;scrollbar-width:none}#map::-webkit-scrollbar{display:none}
 .land{position:relative;width:min(100%,520px);margin:auto}.land>svg{display:block;width:100%;overflow:visible}
 .bank{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:12px;width:min(100%,520px);margin:0 auto -64px;padding:10px 16px}
 .bank h2{flex:1;font:var(--title);font-size:26px;margin:0;text-shadow:0 2px 0 #0d2f2d}.bank span{display:flex;align-items:center;gap:5px;padding:7px 13px;border-radius:20px;background:#0d2f2de0}
@@ -50,6 +63,20 @@
 .home{width:44px;height:44px;flex:none;border-radius:22px;display:grid;place-items:center;background:var(--pill);color:var(--pilli)}.home svg{width:24px;height:24px}
 .goal{grid-area:tape;justify-self:center;max-width:100%;margin:0;padding:5px 16px;border-radius:16px;background:#0d2f2dcc;text-align:center}
 .tray.spent{opacity:.4}
-#end .stars{font-size:54px;line-height:1.25;height:1.25em;display:flex;justify-content:center;gap:4px}#end .star{animation:star .5s cubic-bezier(.3,1.6,.6,1) both}#end .star:nth-child(2){animation-delay:.22s}#end .star:nth-child(3){animation-delay:.44s}@keyframes star{from{scale:0;rotate:-90deg}}#end .star.none{fill:#eeeaf3;stroke:#b9b0c7}
+#end .stars{font-size:54px;line-height:1.25;height:1.25em;display:flex;justify-content:center;gap:4px}#end .star{animation:star .5s cubic-bezier(.3,1.6,.6,1) both}#end .star:nth-child(2){animation-delay:.22s}#end .star:nth-child(3){animation-delay:.44s}@keyframes star{from{scale:0;rotate:-90deg}}#end .star.none{fill:#ead9b3;stroke:#b79a6b}
 #card p{margin:0 0 10px;font-weight:400}#card .big{font-weight:600;font-size:19px}#card ul{margin:0 0 12px;padding-left:20px;font-weight:400;line-height:1.5}
-#card .wide{margin-top:8px}#card #go{background:#241a33;color:#fff;min-height:52px;border-radius:26px;font-size:18px}
+#card .wide{margin-top:8px}#card #go{min-height:52px;border-radius:26px;font-size:18px}
+
+/* ---------- dialogs: mushroom flesh in a bark frame, with moss and mushrooms on top ---------- */
+.sheet,.end>div{--f:1;border:14px solid #0000;border-radius:26px;border-image:var(--frame) 180 240/calc(90px*var(--f)) calc(120px*var(--f))/calc(60px*var(--f)) 6px 6px round;background:var(--paper) 0 0/320px border-box #fbf0d6;color:#3a2417;box-shadow:0 18px 36px #06201ecc}
+.sheet{inset:auto 6px 8px;width:auto;max-width:508px;max-height:calc(100dvh - 76px);padding:14px 14px 16px}
+.sheet::backdrop,.end{background:radial-gradient(#0a262480,#051716cc)}
+.sheet h2,.end h2,.sheet h3{color:#5a2a18}.sheet h2{font:400 25px/1.1 Caprasimo,Georgia,serif}
+.end>div{padding:18px 16px 20px;margin-top:40px}
+.bar .done,#go,#ea{background:linear-gradient(#ffe2b030 0 2px,#3a1c0c8c 5px 60%,#241006b3),var(--bark) 0 0/240px #5b3d2b;color:#fff6e0;text-shadow:0 1px 2px #1c0c05;box-shadow:0 3px 0 #3b2113,0 5px 9px #3a241766}
+.bar button:not(.done),.wide:not(#go),#end .pill:not(#ea){background:#ecd6a5;color:#4a2a18;box-shadow:inset 0 0 0 2px #cfae74,0 3px 0 #b8935a}
+.bar button:active,.wide:active,#end .pill:active{translate:0 2px}
+#notice>span,.toast{background:var(--paper) 0 0/320px #fbf0d6;color:#3a2417;box-shadow:0 0 0 2px #7a4f34,0 5px 14px #06201e99}.toast .yes{background:#5b3d2b;color:#fff6e0}
+.msg,#home>p{text-shadow:0 1px 3px #06201e,0 0 10px #06201e}
+@media(max-height:480px){.sheet,.end>div{--f:.66}.sheet{max-height:calc(100dvh - 54px)}.end>div{margin-top:26px;padding-block:10px 12px}}
+@media(min-aspect-ratio:1/1) and (min-width:800px){.sheet{inset:auto 24px 24px auto;width:410px}}

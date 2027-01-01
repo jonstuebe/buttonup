@@ -1,0 +1,510 @@
+/// Forest tiles. Paints Button Up's textures: seamless tiles, the board, three pines and the frame around
+/// its dialogs. Everything is brush strokes laid over periodic noise, so a tile meets itself at every edge.
+namespace bloodshot.forest_tiles
+
+priv const TAU: f32 = 6.2831853
+
+@derive(Copy)
+priv struct Ink { pub r: f32, pub g: f32, pub b: f32 }
+
+/// A picture in sRGB, four floats a pixel. `wrap` carries a stroke over one edge on to the opposite one.
+priv struct Pic { pub w: i64, pub h: i64, pub wrap: bool, pub px: Vec<f32> }
+
+/// A stroke `len` long and `wid` across at (x, y). Shape 0 is a blade, 1 a rod, 2 a leaf with a rib, 3 an oval.
+@derive(Copy)
+priv struct Dab { pub x: f32, pub y: f32, pub len: f32, pub wid: f32, pub turn: f32, pub shape: u32 = 0u32, pub ink: Ink, pub a: f32 = 1.0 }
+
+priv fn hex(v: u32) -> Ink {
+    Ink { r: ((v >> 16u32) & 255u32).to_f32() / 255.0, g: ((v >> 8u32) & 255u32).to_f32() / 255.0, b: (v & 255u32).to_f32() / 255.0 }
+}
+
+priv fn unit(v: f32) -> f32 { if v < 0.0 { 0.0 } else if v > 1.0 { 1.0 } else { v } }
+
+priv fn mix(a: Ink, b: Ink, t: f32) -> Ink {
+    let k = unit(t)
+    Ink { r: a.r + (b.r - a.r) * k, g: a.g + (b.g - a.g) * k, b: a.b + (b.b - a.b) * k }
+}
+
+priv fn lit(c: Ink, by: f32) -> Ink { Ink { r: unit(c.r + by), g: unit(c.g + by), b: unit(c.b + by) } }
+
+/// The `k`th number in 0..1 of stroke `i`.
+@overflow(wrap)
+priv fn die(seed: u32, i: u32, k: u32) -> f32 {
+    let h = seed * 0x9e37_79b9u32 + i * 0x85eb_ca6bu32 + k * 0xc2b2_ae35u32
+    h = (h ^ (h >> 15u32)) * 0x2c1b_3c6du32
+    h = (h ^ (h >> 12u32)) * 0x297a_2d39u32
+    h = h ^ (h >> 15u32)
+    (h >> 8u32).to_f32() / 16777216.0
+}
+
+priv fn wrap(i: i64, n: i64) -> u32 { (((i % n) + n) % n).to_u32() }
+
+/// The pull of a lattice corner on a point (dx, dy) away from it.
+priv fn pull(seed: u32, cx: u32, cy: u32, dx: f32, dy: f32) -> f32 {
+    let a = TAU * die(seed, cx, cy)
+    std.f32.cos(a) * dx + std.f32.sin(a) * dy
+}
+
+/// Noise about 0, mostly within half a unit, that repeats at 1 both ways.
+priv fn grain(u: f32, v: f32, across: i32, down: i32, octaves: u32, seed: u32) -> f32 {
+    let sum = 0.0f32
+    let all = 0.0f32
+    let amp = 1.0f32
+    let nx = across.to_i64()
+    let ny = down.to_i64()
+    for o in 0u32..octaves {
+        let x = u * nx.to_f32()
+        let y = v * ny.to_f32()
+        let ix = std.f32.floor(x)
+        let iy = std.f32.floor(y)
+        let fx = x - ix
+        let fy = y - iy
+        let sx = fx * fx * fx * (fx * (fx * 6.0 - 15.0) + 10.0)
+        let sy = fy * fy * fy * (fy * (fy * 6.0 - 15.0) + 10.0)
+        let x0 = wrap(ix.to_i64(), nx)
+        let x1 = wrap(ix.to_i64() + 1, nx)
+        let y0 = wrap(iy.to_i64(), ny)
+        let y1 = wrap(iy.to_i64() + 1, ny)
+        let s = seed * 31u32 + o
+        let a = pull(s, x0, y0, fx, fy)
+        let b = pull(s, x1, y0, fx - 1.0, fy)
+        let c = pull(s, x0, y1, fx, fy - 1.0)
+        let d = pull(s, x1, y1, fx - 1.0, fy - 1.0)
+        sum += amp * ((a + (b - a) * sx) * (1.0 - sy) + (c + (d - c) * sx) * sy)
+        all += amp
+        amp *= 0.5
+        nx *= 2
+        ny *= 2
+    }
+    sum / all
+}
+
+priv fn blank(w: i64, h: i64, wrap: bool) -> Pic { Pic { w, h, wrap, px: Vec.filled<f32>((w * h * 4).to_u64(), 0.0f32) } }
+
+priv fn put(mut p: Pic, x0: i64, y0: i64, c: Ink, a: f32) {
+    let x = x0
+    let y = y0
+    if p.wrap {
+        x = ((x % p.w) + p.w) % p.w
+        y = ((y % p.h) + p.h) % p.h
+    } else if x < 0 || y < 0 || x >= p.w || y >= p.h { return }
+    if a <= 0.0 { return }
+    let i = ((y * p.w + x) * 4).to_u64()
+    let was = p.px[i + 3]
+    let now = a + was * (1.0 - a)
+    p.px[i] = (c.r * a + p.px[i] * was * (1.0 - a)) / now
+    p.px[i + 1] = (c.g * a + p.px[i + 1] * was * (1.0 - a)) / now
+    p.px[i + 2] = (c.b * a + p.px[i + 2] * was * (1.0 - a)) / now
+    p.px[i + 3] = now
+}
+
+priv fn dab(mut p: Pic, d: Dab) {
+    let half = d.len * 0.5
+    let reach = (half + d.wid * 0.5 + 2.0).to_i64()
+    let c = std.f32.cos(d.turn)
+    let s = std.f32.sin(d.turn)
+    let cx = std.f32.floor(d.x).to_i64()
+    let cy = std.f32.floor(d.y).to_i64()
+    for j in (0 - reach)..(reach + 1) {
+        for i in (0 - reach)..(reach + 1) {
+            let dx = (cx + i).to_f32() + 0.5 - d.x
+            let dy = (cy + j).to_f32() + 0.5 - d.y
+            let along = (dx * c + dy * s) / half
+            let off = dy * c - dx * s
+            if along > -1.0 && along < 1.0 {
+                let t2 = along * along
+                let swell = if d.shape == 1u32 { std.f32.sqrt(1.0 - t2 * t2 * t2 * t2) } else if d.shape == 3u32 { std.f32.sqrt(1.0 - t2) } else if d.shape == 2u32 { (1.0 - t2) * (1.0 - 0.35 * along) } else { 1.0 - t2 }
+                let side = d.wid * 0.5 * swell
+                let cover = unit(side - std.f32.abs(off) + 0.5) * unit(d.wid * 0.5 + 0.5)
+                if cover > 0.0 {
+                    // Light falls from above, whichever way the stroke lies.
+                    let up = 0.0 - (off * c) / (d.wid * 0.5 + 0.01)
+                    let ink = lit(d.ink, up * 0.05)
+                    if d.shape == 2u32 && std.f32.abs(off) < 0.9 { ink = lit(d.ink, -0.07) }
+                    put(mut p, cx + i, cy + j, ink, cover * d.a)
+                }
+            }
+        }
+    }
+}
+
+priv fn byte(v: f32) -> u8 { (unit(v) * 255.0 + 0.5).to_u32().to_u8() }
+
+/// Writes a PAM, which cwebp reads.
+priv fn save(p: Pic, name: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<u8> = []
+    let head = "P7\nWIDTH ${p.w}\nHEIGHT ${p.h}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n"
+    for b in std.bytes.of_str(head) { out.push(b) }
+    for v in p.px { out.push(byte(v)) }
+    std.sys.Fs.write("target/forest/$name.pam", out)?
+}
+
+priv const N: i64 = 640
+
+/// How high soft moss stands at (u, v): uneven drifts with no shape of their own. Repeats at 1.
+priv fn mossy(u: f32, v: f32, cells: i32) -> f32 {
+    let bend = grain(u, v, 4, 4, 2u32, 14u32) * 0.08
+    grain(u + bend, v - bend, cells, cells, 5u32, 11u32)
+}
+
+/// Soft moss at (u, v), lit from above.
+priv fn moss_at(u: f32, v: f32, cells: i32) -> Ink {
+    let e = 0.004f32
+    let here = mossy(u, v, cells)
+    let slope = (mossy(u, v + e, cells) - mossy(u, v - e, cells)) / (e * 2.0 * cells.to_f32())
+    let patch = grain(u, v, 3, 3, 2u32, 19u32)
+    let t = 0.5 + here * 0.5 + slope * 0.07 + patch * 0.35
+    if t < 0.5 { mix(hex(0x1f5238u32), hex(0x357547u32), t * 2.0) } else { mix(hex(0x357547u32), hex(0x5c9c56u32), t * 2.0 - 1.0) }
+}
+
+/// The nap of the moss: tiny soft flecks.
+priv fn nap(mut p: Pic, count: u32, seed: u32) {
+    for i in 0u32..count {
+        let up = die(seed, i, 2u32) < 0.5
+        dab(mut p, Dab { x: die(seed, i, 0u32) * p.w.to_f32(), y: die(seed, i, 1u32) * p.h.to_f32(), len: 4.0 + die(seed, i, 3u32) * 3.5, wid: 2.6 + die(seed, i, 4u32) * 1.4, turn: TAU * die(seed, i, 5u32), shape: 3u32, ink: if up { hex(0xb5e283u32) } else { hex(0x1d5233u32) }, a: if up { 0.13 } else { 0.14 } })
+    }
+}
+
+priv fn moss() -> Pic {
+    let p = blank(N, N, true)
+    let size = N.to_f32()
+    for y in 0..N { for x in 0..N { put(mut p, x, y, moss_at(x.to_f32() / size, y.to_f32() / size, 9), 1.0) } }
+    nap(mut p, 15000u32, 1u32)
+    p
+}
+
+// The board is BOARD across, with EDGE all round for the moss to hang over and bark below.
+priv const BOARD: f32 = 960.0
+priv const EDGE: f32 = 36.0
+priv const DROP: f32 = 30.0
+
+/// How far (x, y) is outside a square with round corners.
+priv fn outside(x: f32, y: f32, half: f32, round: f32) -> f32 {
+    let qx = std.f32.abs(x) - half + round
+    let qy = std.f32.abs(y) - half + round
+    let ox = std.num.max<f32>(qx, 0.0)
+    let oy = std.num.max<f32>(qy, 0.0)
+    std.f32.sqrt(ox * ox + oy * oy) + std.num.min<f32>(std.num.max<f32>(qx, qy), 0.0) - round
+}
+
+priv fn board() -> Pic {
+    let w = (BOARD + EDGE * 2.0).to_i64()
+    let h = w + DROP.to_i64()
+    let p = blank(w, h, false)
+    let mid = w.to_f32() * 0.5
+    let half = BOARD * 0.5
+    for y in 0..h { for x in 0..w {
+        let fx = x.to_f32() + 0.5
+        let fy = y.to_f32() + 0.5
+        // Bark shows below.
+        let under = outside(fx - mid, fy - mid - DROP, half - 5.0, 110.0)
+        if under < 0.5 {
+            let c = bark_at(fx / 640.0, fy / 640.0, 26, 51u32)
+            put(mut p, x, y, lit(c, 0.02 - 0.16 * unit((fy - mid - half + 4.0) / DROP)), unit(0.5 - under))
+        }
+        let d = outside(fx - mid, fy - mid, half, 110.0)
+        if d < 0.5 {
+            let c = moss_at(fx / w.to_f32(), fy / w.to_f32(), 11)
+            // It rounds off toward the edge, brighter at the top than the bottom.
+            let rim = 1.0 - unit((0.0 - d) / 46.0)
+            put(mut p, x, y, lit(c, rim * rim * (0.05 - 0.17 * unit((fy - mid) / half * 0.7 + 0.4))), unit(0.5 - d))
+        }
+    } }
+    for i in 0u32..26000u32 {
+        let x = die(12u32, i, 0u32) * w.to_f32()
+        let y = die(12u32, i, 1u32) * w.to_f32()
+        if outside(x - mid, y - mid, half, 110.0) < -6.0 {
+            let up = die(12u32, i, 2u32) < 0.5
+            dab(mut p, Dab { x, y, len: 4.5 + die(12u32, i, 3u32) * 4.0, wid: 3.0 + die(12u32, i, 4u32) * 1.6, turn: TAU * die(12u32, i, 5u32), shape: 3u32, ink: if up { hex(0xb5e283u32) } else { hex(0x1d5233u32) }, a: if up { 0.12 } else { 0.13 } })
+        }
+    }
+    // A shaggy lip, longest along the bottom.
+    for i in 0u32..3400u32 {
+        let side = (die(13u32, i, 0u32) * 3.99).to_u32()
+        let along = (die(13u32, i, 1u32) - 0.5) * BOARD
+        let late = i.to_f32() / 3400.0
+        let x = along
+        let y = 0.0 - half
+        if side == 1u32 { y = half }
+        if side > 1u32 { x = if side == 2u32 { half } else { 0.0 - half }; y = along }
+        // Bring it in to the round of the corner.
+        let cx = half - 110.0
+        let qx = std.f32.abs(x) - cx
+        let qy = std.f32.abs(y) - cx
+        if qx > 0.0 && qy > 0.0 {
+            let far = std.f32.sqrt(qx * qx + qy * qy)
+            x = (if x < 0.0 { -1.0f32 } else { 1.0f32 }) * (cx + qx / far * 110.0)
+            y = (if y < 0.0 { -1.0f32 } else { 1.0f32 }) * (cx + qy / far * 110.0)
+        }
+        let low = unit((y / half - 0.6) * 2.5)
+        let out = std.f32.atan2(y, x)
+        let turn = out + (die(13u32, i, 2u32) - 0.5) * 1.3
+        if low > 0.5 { turn = TAU * 0.25 + (die(13u32, i, 2u32) - 0.5) * 0.9 }
+        let len = 13.0 + die(13u32, i, 3u32) * (10.0 + low * 12.0)
+        let t = die(13u32, i, 4u32) * 0.5 + late * 0.45 - low * 0.12
+        dab(mut p, Dab { x: mid + x * (0.985 + late * -0.02) + std.f32.cos(turn) * 2.0, y: mid + y * (0.985 - late * 0.02) + low * 5.0, len, wid: 5.0 + die(13u32, i, 5u32) * 3.0, turn, ink: if t < 0.5 { mix(hex(0x2a6639u32), hex(0x4a9150u32), t * 2.0) } else { mix(hex(0x4a9150u32), hex(0x93cf6fu32), t * 2.0 - 1.0) } })
+    }
+    p
+}
+
+// A pine, PINE across and 1.6 times as tall, standing on the bottom edge.
+priv const PINE: i64 = 260
+
+/// A pine built up from the bottom, one ring of boughs at a time, so each hangs over the one below.
+priv fn pine(deep: Ink, body: Ink, tip: Ink, seed: u32) -> Pic {
+    let h = PINE * 8 / 5
+    let p = blank(PINE, h, false)
+    let mid = PINE.to_f32() * 0.5
+    let tall = h.to_f32()
+    dab(mut p, Dab { x: mid, y: tall - 12.0, len: 150.0, wid: 22.0, turn: 0.0, shape: 3u32, ink: hex(0x0a2623u32), a: 0.45 })
+    dab(mut p, Dab { x: mid, y: tall - 36.0, len: 58.0, wid: 21.0, turn: TAU * 0.25, shape: 1u32, ink: hex(0x4a3226u32) })
+    let rings = 9u32
+    for k in 0u32..rings {
+        // 0 for the lowest ring, 1 for the top.
+        let up = k.to_f32() / (rings - 1u32).to_f32()
+        let y = tall - 78.0 - up * (tall - 128.0)
+        let half = (1.0 - up) * mid * 0.84 + 9.0
+        let droop = 9.0 + half * 0.14
+        let hang = 20.0 + half * 0.2
+        let count = 150u32 + (half * 4.2).to_u32()
+        for i in 0u32..count {
+            let id = k * 1000u32 + i
+            let late = i.to_f32() / count.to_f32()
+            let u = die(seed, id, 0u32) * 2.0 - 1.0
+            // Boughs: the fringe is longer at some places than others.
+            let bough = 0.5 + 0.5 * std.f32.cos(u * (5.0 + half * 0.07) + k.to_f32() * 2.1)
+            // Strokes start at the fringe and climb, so the lit tops come last.
+            let climb = late * (0.35 + 0.65 * die(seed, id, 1u32))
+            let x = mid + u * half * (1.0 - climb * 0.55)
+            let fall = std.f32.abs(u) * std.f32.sqrt(std.f32.abs(u)) * droop
+            let at = y + fall + bough * hang * 0.35 - climb * (hang + 22.0)
+            let turn = TAU * 0.25 - u * 0.95 + (die(seed, id, 2u32) - 0.5) * 0.5
+            // Dark where the ring above shades it, bright on the tips and on the moon's side.
+            let t = 0.2 + late * 0.42 + (bough - 0.5) * 0.3 + (die(seed, id, 3u32) - 0.5) * 0.26 - u * 0.13 - climb * 0.34
+            let ink = if t < 0.45 { mix(deep, body, t / 0.45) } else { mix(body, tip, (t - 0.45) * 1.7) }
+            dab(mut p, Dab { x, y: at, len: 17.0 + die(seed, id, 4u32) * 11.0, wid: 6.0 + die(seed, id, 5u32) * 3.0, turn, ink })
+        }
+    }
+    p
+}
+
+priv fn litter() -> Pic {
+    let p = blank(N, N, true)
+    let size = N.to_f32()
+    let soil = hex(0x123a36u32)
+    for y in 0..N { for x in 0..N {
+        let m = grain(x.to_f32() / size, y.to_f32() / size, 6, 6, 5u32, 21u32)
+        put(mut p, x, y, lit(soil, m * 0.07), 1.0)
+    } }
+    let fallen = [hex(0x2a6a55u32), hex(0x1d5148u32), hex(0x5c5a33u32), hex(0x6b4630u32), hex(0x2f5f3fu32), hex(0x184a45u32)]
+    for i in 0u32..900u32 {
+        dab(mut p, Dab { x: die(2u32, i, 0u32) * size, y: die(2u32, i, 1u32) * size, len: 16.0 + die(2u32, i, 2u32) * 26.0, wid: 1.6 + die(2u32, i, 3u32), turn: TAU * die(2u32, i, 4u32), shape: 1u32, ink: mix(soil, hex(0x6f8a5cu32), 0.25 + 0.3 * die(2u32, i, 5u32)), a: 0.55 })
+    }
+    for i in 0u32..230u32 {
+        let x = die(3u32, i, 0u32) * size
+        let y = die(3u32, i, 1u32) * size
+        let len = 26.0 + die(3u32, i, 2u32) * 34.0
+        let wid = len * (0.34 + die(3u32, i, 3u32) * 0.22)
+        let turn = TAU * die(3u32, i, 4u32)
+        let pick = (die(3u32, i, 5u32) * 5.99).to_u64()
+        dab(mut p, Dab { x: x + 1.5, y: y + 4.0, len, wid, turn, ink: hex(0x0a2623u32), a: 0.5 })
+        dab(mut p, Dab { x, y, len, wid, turn, shape: 2u32, ink: mix(soil, fallen[pick], 0.5 + 0.35 * die(3u32, i, 6u32)), a: 0.95 })
+    }
+    p
+}
+
+/// How bark looks `u` along the grain and `v` across it, both repeating at 1.
+priv fn bark_at(u: f32, v: f32, rows: i32, seed: u32) -> Ink {
+    let bend = grain(u, v, 3, 3, 2u32, seed + 5u32) * 0.05
+    let ridge = grain(u, v + bend, 3, rows, 4u32, seed)
+    let fine = grain(u, v + bend, 9, rows * 4, 3u32, seed + 9u32)
+    let c = mix(hex(0x5a3826u32), hex(0xa06c46u32), 0.5 + ridge * 1.15 + fine * 0.35)
+    let crack = 1.0 - unit(std.f32.abs(ridge + 0.05) * 15.0)
+    mix(c, hex(0x36201bu32), crack * 0.75)
+}
+
+priv fn bark() -> Pic {
+    let p = blank(N, N, true)
+    let size = N.to_f32()
+    for y in 0..N { for x in 0..N { put(mut p, x, y, bark_at(x.to_f32() / size, y.to_f32() / size, 22, 51u32), 1.0) } }
+    for i in 0u32..260u32 {
+        let x = die(5u32, i, 0u32) * size
+        let y = die(5u32, i, 1u32) * size
+        if grain(x / size, y / size, 4, 4, 2u32, 57u32) > 0.12 {
+            dab(mut p, Dab { x, y, len: 7.0 + die(5u32, i, 2u32) * 12.0, wid: 5.0 + die(5u32, i, 3u32) * 5.0, turn: TAU * die(5u32, i, 4u32), shape: 3u32, ink: mix(hex(0x6f9a58u32), hex(0x9fb98au32), die(5u32, i, 5u32)), a: 0.4 })
+        }
+    }
+    p
+}
+
+/// The inside of a mushroom: cream, with soft fibers and a few spores.
+priv fn paper() -> Pic {
+    let p = blank(N, N, true)
+    let size = N.to_f32()
+    for y in 0..N { for x in 0..N {
+        let u = x.to_f32() / size
+        let v = y.to_f32() / size
+        let cloud = grain(u, v, 3, 3, 4u32, 61u32)
+        let tooth = grain(u, v, 90, 90, 2u32, 62u32)
+        put(mut p, x, y, lit(mix(hex(0xf3e2bdu32), hex(0xfff6e0u32), 0.62 + cloud * 1.1), tooth * 0.022), 1.0)
+    } }
+    for i in 0u32..1500u32 {
+        let dark = die(6u32, i, 5u32) < 0.55
+        dab(mut p, Dab { x: die(6u32, i, 0u32) * size, y: die(6u32, i, 1u32) * size, len: 18.0 + die(6u32, i, 2u32) * 44.0, wid: 1.2 + die(6u32, i, 3u32) * 1.2, turn: (die(6u32, i, 4u32) - 0.5) * 1.1, ink: if dark { hex(0xcfa873u32) } else { hex(0xfffdf4u32) }, a: if dark { 0.2 } else { 0.5 } })
+    }
+    for i in 0u32..120u32 {
+        let r = 1.8 + die(7u32, i, 2u32) * 2.8
+        dab(mut p, Dab { x: die(7u32, i, 0u32) * size, y: die(7u32, i, 1u32) * size, len: r * 1.3, wid: r, turn: TAU * die(7u32, i, 3u32), shape: 1u32, ink: hex(0xa8713fu32), a: 0.32 })
+    }
+    p
+}
+
+priv fn dirt() -> Pic {
+    let p = blank(N, N, true)
+    let size = N.to_f32()
+    for y in 0..N { for x in 0..N {
+        let m = grain(x.to_f32() / size, y.to_f32() / size, 14, 14, 5u32, 71u32)
+        put(mut p, x, y, mix(hex(0x9a6d45u32), hex(0xcf9f6bu32), 0.5 + m * 1.2), 1.0)
+    } }
+    for i in 0u32..620u32 {
+        let x = die(8u32, i, 0u32) * size
+        let y = die(8u32, i, 1u32) * size
+        let r = 3.0 + die(8u32, i, 2u32) * die(8u32, i, 2u32) * 11.0
+        let turn = TAU * die(8u32, i, 3u32)
+        dab(mut p, Dab { x, y: y + r * 0.22, len: r * 1.5, wid: r * 1.1, turn, shape: 3u32, ink: hex(0x6d4630u32), a: 0.55 })
+        dab(mut p, Dab { x, y, len: r * 1.4, wid: r, turn, shape: 3u32, ink: mix(hex(0xb98a5au32), hex(0xecd0a0u32), die(8u32, i, 4u32)), a: 0.9 })
+    }
+    p
+}
+
+// The frame is cut in nine. The pieces between its corners repeat every SPAN, and so does all that's drawn there.
+priv const WIDE: i64 = 680
+priv const TALL: i64 = 560
+priv const SPAN: f32 = 200.0
+priv const LEFT: f32 = 12.0
+priv const TOP: f32 = 120.0
+priv const ROUND: f32 = 52.0
+priv const THICK: f32 = 27.0
+
+priv fn mushroom(mut p: Pic, x: f32, foot: f32, r: f32, stem: f32, cap: Ink) {
+    let top = foot - stem
+    dab(mut p, Dab { x: x + 1.0, y: foot - stem * 0.5, len: stem, wid: r * 0.68, turn: TAU * 0.25, shape: 1u32, ink: hex(0xd9c193u32) })
+    dab(mut p, Dab { x: x - r * 0.07, y: foot - stem * 0.5, len: stem, wid: r * 0.48, turn: TAU * 0.25, shape: 1u32, ink: hex(0xfff3d6u32) })
+    let reach = (r + 3.0).to_i64()
+    let cx = x.to_i64()
+    let cy = top.to_i64()
+    for j in (0 - reach)..(reach + 1) { for i in (0 - reach)..(reach + 1) {
+        let u = (cx + i).to_f32() + 0.5 - x
+        let v = (cy + j).to_f32() + 0.5 - top
+        let tall = if v < 0.0 { r * 0.92 } else { r * 0.34 }
+        let d = std.f32.sqrt(u * u / (r * r) + v * v / (tall * tall))
+        let cover = unit((1.0 - d) * tall)
+        if cover > 0.0 {
+            let c = lit(cap, 0.1 - (v / r + 0.45) * 0.24 - u / r * 0.06)
+            if v > r * 0.1 { c = mix(c, hex(0x3a1230u32), 0.28) }
+            for k in 0u64..5u64 {
+                let at = [(-0.45f32, -0.28f32, 0.17f32), (0.05f32, -0.58f32, 0.19f32), (0.5f32, -0.3f32, 0.15f32), (0.08f32, -0.13f32, 0.13f32), (-0.78f32, -0.02f32, 0.1f32)][k]
+                let a = u / r - at.0
+                let b = (v / r - at.1) * 1.15
+                c = mix(c, hex(0xfff3d6u32), unit((at.2 - std.f32.sqrt(a * a + b * b)) * r))
+            }
+            put(mut p, cx + i, cy + j, c, cover)
+        }
+    } }
+}
+
+/// Where the top of the frame is at `x`, round its corners.
+priv fn brow(x: f32) -> f32 {
+    let right = WIDE.to_f32() - LEFT
+    let in_ = if x < LEFT + ROUND { LEFT + ROUND - x } else if x > right - ROUND { x - right + ROUND } else { 0.0 }
+    let k = std.num.min<f32>(in_, ROUND)
+    TOP + ROUND - std.f32.sqrt(ROUND * ROUND - k * k)
+}
+
+priv fn frame() -> Pic {
+    let p = blank(WIDE, TALL, false)
+    let w = WIDE.to_f32()
+    let h = TALL.to_f32()
+    let midx = w * 0.5
+    let midy = (TOP + h - LEFT) * 0.5
+    let hx = midx - LEFT - ROUND
+    let hy = (h - LEFT - TOP) * 0.5 - ROUND
+    for y in 0..TALL { for x in 0..WIDE {
+        let fx = x.to_f32() + 0.5
+        let fy = y.to_f32() + 0.5
+        let qx = std.f32.abs(fx - midx) - hx
+        let qy = std.f32.abs(fy - midy) - hy
+        let ox = std.num.max<f32>(qx, 0.0)
+        let oy = std.num.max<f32>(qy, 0.0)
+        let out = std.f32.sqrt(ox * ox + oy * oy)
+        let d = out + std.num.min<f32>(std.num.max<f32>(qx, qy), 0.0) - ROUND
+        // 0 along the sides, 1 along the top and bottom.
+        let flat = if out > 0.0 { let t = oy / (ox + oy); t * t * (3.0 - 2.0 * t) } else if qy > qx { 1.0 } else { 0.0 }
+        let wob = grain(fx / SPAN, 0.3, 5, 1, 2u32, 81u32) * flat + grain(fy / SPAN, 0.6, 5, 1, 2u32, 82u32) * (1.0 - flat)
+        let edge = d + 1.2 + wob * 3.0
+        let deep = 0.0 - edge
+        let inner = deep - THICK
+        if inner > -1.0 && inner < 22.0 { let k = 1.0 - unit(inner / 22.0); put(mut p, x, y, hex(0x4a2a18u32), 0.34 * k * k) }
+        let cover = unit(deep + 0.5) * unit(THICK - deep + 0.5)
+        if cover > 0.0 {
+            let v = deep / 90.0
+            let c = mix(bark_at(fy / SPAN, v + 0.5, 12, 84u32), bark_at(fx / SPAN, v, 12, 83u32), flat)
+            let bulge = deep / THICK
+            put(mut p, x, y, lit(c, 0.07 - 0.2 * bulge * bulge), cover)
+        }
+    } }
+    let deep = hex(0x24592fu32)
+    let green = hex(0x4b8f4au32)
+    let tip = hex(0x93cb6au32)
+    // Grass behind, then mushrooms, then the moss they stand in.
+    for i in 0u32..70u32 {
+        let at = die(9u32, i, 0u32) * SPAN
+        let len = 18.0 + die(9u32, i, 1u32) * 26.0
+        for k in 0..5 {
+            let x = at + k.to_f32() * SPAN - 40.0
+            if x > LEFT + 22.0 && x < w - LEFT - 22.0 {
+                dab(mut p, Dab { x, y: brow(x) - len * 0.3, len, wid: 4.2, turn: TAU * 0.25 + (die(9u32, i, 2u32) - 0.5) * 0.9, ink: mix(deep, green, die(9u32, i, 3u32)) })
+            }
+        }
+    }
+    mushroom(mut p, 158.0, TOP + 6.0, 21.0, 32.0, hex(0xf7a13fu32))
+    mushroom(mut p, 104.0, TOP + 8.0, 40.0, 52.0, hex(0xdc4150u32))
+    mushroom(mut p, 194.0, TOP + 5.0, 14.0, 25.0, hex(0xffd045u32))
+    mushroom(mut p, 590.0, TOP + 8.0, 25.0, 34.0, hex(0x9b6bd6u32))
+    mushroom(mut p, 552.0, TOP + 7.0, 16.0, 21.0, hex(0xcc57a0u32))
+    for i in 0u32..1500u32 {
+        let at = die(10u32, i, 0u32) * SPAN
+        let late = i.to_f32() / 1500.0
+        // Moss hangs lower in some places than others.
+        let hang = 15.0 + grain(at / SPAN, 0.2, 4, 1, 2u32, 91u32) * 26.0
+        let drop = die(10u32, i, 1u32)
+        for k in 0..5 {
+            let x = at + k.to_f32() * SPAN - 40.0
+            if x > LEFT + 8.0 && x < w - LEFT - 8.0 {
+                let y = brow(x) - 7.0 + drop * hang
+                let t = (1.0 - drop) * 0.75 + late * 0.35 + (die(10u32, i, 2u32) - 0.5) * 0.4
+                dab(mut p, Dab { x, y, len: 9.0 + die(10u32, i, 3u32) * 9.0, wid: 3.2 + die(10u32, i, 4u32) * 2.4, turn: TAU * die(10u32, i, 5u32), ink: if t < 0.5 { mix(deep, green, t * 2.0) } else { mix(green, tip, t * 2.0 - 1.0) } })
+            }
+        }
+    }
+    p
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        try {
+            std.sys.Fs.make_dir_all("target/forest")?
+            save(moss(), "moss")?
+            save(litter(), "litter")?
+            save(board(), "board")?
+            save(pine(hex(0x0c322fu32), hex(0x17504au32), hex(0x2f7a64u32), 31u32), "pine1")?
+            save(pine(hex(0x164a44u32), hex(0x256a5cu32), hex(0x4f9c7du32), 32u32), "pine2")?
+            save(pine(hex(0x2c6d66u32), hex(0x428a7au32), hex(0x6fb496u32), 33u32), "pine3")?
+            save(bark(), "bark")?
+            save(paper(), "paper")?
+            save(dirt(), "dirt")?
+            save(frame(), "frame")?
+            0u8
+        } catch { e => { std.sys.Stdio.eprintln("Forest tiles: could not write ${e.path}"); 1u8 } }
+    }
+}
