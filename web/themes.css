@@ -59,7 +59,7 @@
 .push .step{stroke:#fff8e0;stroke-width:28}
 .push .tray{gap:12px;padding:12px;border-radius:24px;background:#fff3d6;box-shadow:0 6px 0 #d9a96c}
 .push .tray .cell{background:#e6cfa6}.push .tray .on{background:#35160f}
-.push .pill{border-radius:13px;box-shadow:0 4px 0 #a8430f}
+.push .pill{--ring:18px;border-radius:13px;box-shadow:0 4px 0 #a8430f}
 
 /* ---------- 4. button mushrooms ---------- */
 .wood{--c1:#fff0b0;--i1:#3a1a20;--c2:#ffd045;--i2:#3a1a20;--c3:#ff9c3d;--i3:#3a1a20;--c4:#f4693c;--i4:#2b0d10;--c5:#dc4150;--i5:#ffffff;--c6:#cc57a0;--i6:#ffffff;--c7:#9b6bd6;--i7:#ffffff;--c8:#5f86e6;--i8:#ffffff;--c9:#46c0cc;--i9:#123238;
@@ -96,4 +96,4 @@
 .pins .step{stroke:#17120f;stroke-width:20}
 .pins .tray{gap:12px;padding:16px 16px 10px;border-radius:6px;background:radial-gradient(ellipse 18px 4px at 50% 8px,#17120f 96%,#0000) no-repeat,#fff;box-shadow:0 5px 0 #17120f}
 .pins .tray .on{background:#ff2e74}
-.pins .pill{border-radius:7px}
+.pins .pill{--ring:12px;border-radius:7px}

@@ -66,6 +66,14 @@ main{--w:min(calc(100vw - 32px),600px);width:var(--w);height:100%;margin:auto;pa
 .msg,main>.acts{justify-self:center;width:calc(100vw - 24px);max-width:560px}
 main>.acts{flex-wrap:nowrap}
 .gear{width:44px;padding:0;flex:none;display:grid;place-items:center}.gear svg{width:25px;height:25px}
+/* A power-up you have is in color, with how many. A ring fills around the one that comes next. */
+#undo,.power{position:relative}
+.pill b{position:absolute;z-index:1;top:-6px;right:-5px;min-width:20px;padding:0 5px;border-radius:10px;background:#fff;color:#241a33;font:600 13px/20px Lexend,system-ui,sans-serif;box-shadow:0 1px 3px #0006}.pill b:empty{display:none}
+#game .power.have{background:var(--c);color:var(--i)}.power:not(.have) svg{opacity:.55}
+.power.next::after{content:"";position:absolute;inset:-5px;padding:3px;border-radius:var(--ring,27px);background:conic-gradient(var(--ink) calc(var(--t)*1%),color-mix(in srgb,var(--ink) 25%,transparent) 0);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#game .power[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:3px}.power[aria-pressed=true]::after{display:none}
+.power.won{animation:won .5s 3}@keyframes won{50%{scale:1.25}}
+.arming .btn{cursor:pointer}.arming .from .btn{scale:1.14;box-shadow:0 0 0 3px var(--tagi),0 0 0 7px var(--tag)}
 @media(max-width:380px){#game .head{gap:10px}#game .head h1{font-size:27px}#game.candy .head h1{font-size:20px}.candy .num b{font-size:16px!important}#game.push .head h1{font-size:24px}#game.push .head{gap:6px}.push .num b{font-size:19px}#game.pins .head h1{font-size:23px}}
 @media(max-height:700px){
  main{gap:6px;padding-bottom:8px}.msg{margin:0;min-height:21px}
@@ -104,6 +112,13 @@ input:focus-visible+.peek{outline:3px solid #7a4dff;outline-offset:7px}
 #help li{display:grid;grid-template-columns:168px minmax(0,1fr);gap:14px;align-items:center}
 #help p{margin:0;font-weight:400;font-size:15px;line-height:1.4}#help b{display:block;font-weight:600;font-size:16px}
 #help .peek{margin:0}
+#help{max-height:94dvh;padding-bottom:14px}#help h3{font-size:16px;margin:12px 0 0}
+.kit{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px;text-align:center;font-weight:400;font-size:14px}.kit span{display:grid;justify-items:center;align-content:start;gap:4px}
+.kit i{display:grid;place-items:center;width:34px;height:34px;border-radius:17px;background:var(--c);color:var(--i)}.kit svg{width:20px;height:20px}
+.wide{display:block;width:100%;min-height:46px;margin-top:14px;border-radius:23px;background:#eeeaf3}
+.toast{position:fixed;z-index:40;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;width:max-content;max-width:calc(100vw - 20px);padding:5px 5px 5px 16px;border-radius:27px;background:#fff;color:#241a33;font:600 15px/1.2 Lexend,system-ui,sans-serif;box-shadow:0 4px 18px #0006;animation:drop .3s ease-out}
+@keyframes drop{from{transform:translate(-50%,-80px)}}
+.toast button{min-height:44px;min-width:44px;border-radius:22px}.toast .yes{margin-left:8px;padding:0 16px;background:#241a33;color:#fff}.toast .no-thanks{font-size:24px}
 @media(max-width:380px){#help li{grid-template-columns:150px minmax(0,1fr);gap:10px}#help .peek .board{width:138px}#help .peek .sew,#help .peek .grid{width:126px!important;height:42px!important}}
 @media(min-aspect-ratio:1/1) and (min-width:800px){.sheet{inset:auto 24px 24px auto;margin:0;width:400px;border-radius:22px}}
 @media(prefers-reduced-motion:reduce){*,::backdrop{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}.pop{display:none}}
@@ -117,32 +132,36 @@ input:focus-visible+.peek{outline:3px solid #7a4dff;outline-offset:7px}
 <div class="stage"><div class="board"><svg class="sew" id="sew" viewBox="0 0 600 600" aria-hidden="true"></svg><div class="grid" id="grid"></div><div class="fx" id="fx" aria-hidden="true"></div></div></div>
 <p class="msg" id="msg" role="status"></p>
 <div class="tray" id="tray" role="group" aria-label="Buttons to place"></div>
-<div class="acts"><button class="pill" id="undo">Undo</button><button class="pill" id="again">New game</button><button class="pill gear" id="ask" aria-label="How to play" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 8.300a4.600 4.600 0 1 1 7 4c-1.700 1-2.500 1.700-2.500 3.200M12 20.200v.1"/></svg></button><button class="pill gear" id="gear" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="5.2" stroke-width="3.4"/><path stroke-width="3.6" d="M12 3v1.5M12 19.500V21M3 12h1.500M19.500 12H21M5.640 5.640l1 1M17.360 17.360l1 1M18.360 5.640l-1 1M6.640 17.360l-1 1"/></svg></button></div>
+<div class="acts"><button class="pill gear" id="undo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.500 4.500l-4.500 4.500 4.500 4.500M4.500 9h9.500a5.500 5.500 0 0 1 0 11h-4"/></svg><b></b></button><button class="pill gear power" id="pow0"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.500 9A8 8 0 0 0 5 8.500M4.500 4v5h5M4.500 15a8 8 0 0 0 14.500.5M19.500 20v-5h-5"/></svg><b></b></button><button class="pill gear power" id="pow1"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.500" cy="6.500" r="3"/><circle cx="6.500" cy="17.500" r="3"/><path d="M9 8.200L20 17M9 15.800L20 7"/></svg><b></b></button><button class="pill gear power" id="pow2"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4"/></svg><b></b></button><button class="pill gear" id="ask" aria-label="How to play" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 8.300a4.600 4.600 0 1 1 7 4c-1.700 1-2.500 1.700-2.500 3.200M12 20.200v.1"/></svg></button><button class="pill gear" id="gear" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="5.2" stroke-width="3.4"/><path stroke-width="3.6" d="M12 3v1.5M12 19.500V21M3 12h1.500M19.500 12H21M5.640 5.640l1 1M17.360 17.360l1 1M18.360 5.640l-1 1M6.640 17.360l-1 1"/></svg></button></div>
 </main>
 <div class="end" id="end" hidden><div role="dialog" aria-modal="true" aria-labelledby="eh"><h2 id="eh"></h2><strong id="es"></strong><p id="ep"></p><div class="acts"><button class="pill" id="eu">Undo</button><button class="pill" id="ea">Play again</button></div></div></div>
 </div>
 <dialog class="sheet" id="help" aria-labelledby="hh"><div class="bar"><h2 id="hh">How to play</h2><button class="done" id="got">Got it</button></div>
-<ul><li><span class="peek" id="h1"></span><p><b>Count up</b>Place buttons so neighbors go in order. Side by side or up and down, never diagonal.</p></li>
-<li><span class="peek" id="h2"></span><p><b>Light a path</b>Three or more in order light up. Tap to clear them, or keep growing: 3 buttons score 30, 9 score 570.</p></li>
-<li><span class="peek" id="h3"></span><p><b>Follow the rings</b>They show where your picked button fits. A dashed ring makes a link, a filled one lights a path.</p></li></ul>
-<p>If a path forks, tap the other branch to light that one instead. The game ends when the board is full and nothing is lit.</p></dialog>
-<dialog class="sheet" id="settings" aria-labelledby="sh"><div class="bar"><h2 id="sh">Settings</h2><button id="snd">Sound on</button><button class="done" id="done">Done</button></div><fieldset id="themes"><legend>Theme</legend></fieldset></dialog>
+<ul><li><span class="peek" id="h1"></span><p><b>Count up</b>Place buttons so neighbors go in order, never diagonal.</p></li>
+<li><span class="peek" id="h2"></span><p><b>Light a path</b>Three or more in order light up. Tap to clear, or keep growing for more points.</p></li>
+<li><span class="peek" id="h3"></span><p><b>Follow the rings</b>Where your picked button fits: dashed makes a link, filled lights a path.</p></li></ul>
+<p>If a path forks, tap the other branch to light it instead. The game ends when the board is full and nothing can save you.</p>
+<h3>Power-ups, one every 300 points</h3><div class="kit"><span><i id="k0"></i>Three new buttons</span><span><i id="k1"></i>Remove a button</span><span><i id="k2"></i>Switch two, or move one</span></div></dialog>
+<dialog class="sheet" id="settings" aria-labelledby="sh"><div class="bar"><h2 id="sh">Settings</h2><button id="snd">Sound on</button><button class="done" id="done">Done</button></div><fieldset id="themes"><legend>Theme</legend></fieldset><button class="wide" id="again">New game</button></dialog>
 <script src="themes.js"></script>
 <script>
 {
 // Display, input and sound only. The rules, scoring, odds, undo and saves are Blood (game/), running as
 // the WebAssembly below; web/index.html has a placeholder that build.mjs fills in. Themes are in themes.css and themes.js.
-const WASM="__WASM__", SIDE=6, LOOK=0, SAVE=1, CLEARED=1, SWITCHED=2;
+const WASM="__WASM__", SIDE=6, LOOK=0, SAVE=1, CLEARED=1, SWITCHED=2, FRESH=0, SNIP=1, STEP=300;
+const POWERS=[['New buttons','Deals three new buttons'],['Remove','Takes a button off'],['Switch','Swaps or moves a button']];
 const HINT='Tap or drag a button onto the board.';
 const $=i=>document.getElementById(i), all=(n,f)=>Array.from({length:n},(_,i)=>f(i));
 const load=k=>{try{return JSON.parse(localStorage.getItem('count-'+k))}catch{return null}};
 const save=(k,v)=>{try{localStorage.setItem('count-'+k,JSON.stringify(v))}catch{}};
-let x,h,look,theme,sel=0,mute=!!load('mute'),drag=null,ac,sure=0,litKeys=new Set();
+let x,h,look,theme,sel=0,mute=!!load('mute'),drag=null,ac,sure=0,armed=0,from=-1,litKeys=new Set();
 const hue=v=>`--c:var(--c${v});--i:var(--i${v});--p:var(--p${v})`, btn=v=>`<span class="btn" style="${hue(v)}">${v}</span>`;
 $('tape').innerHTML=all(9,i=>`<span style="${hue(i+1)}">${i+1}</span>`).join('');
 $('grid').innerHTML=all(SIDE*SIDE,()=>'<button class="cell"></button>').join('');
 $('tray').innerHTML=all(3,i=>`<button class="cell" id="pick${i}"></button>`).join('');
 const cells=[...$('grid').children], picks=[...$('tray').children];
+const pows=all(3,k=>$('pow'+k));
+pows.forEach((p,k)=>{p.style.cssText=hue([4,6,8][k]);$('k'+k).style.cssText=`--c:${['#ffd033','#ff9ccb','#8fc4ff'][k]};--i:#241a33`;$('k'+k).innerHTML=p.querySelector('svg').outerHTML});
 const mid=i=>[i%SIDE*100+50,(i/SIDE|0)*100+50], pos=i=>{const [a,b]=mid(i);return `left:${a/6}%;top:${b/6}%`};
 const enc=new TextEncoder(), dec=new TextDecoder(), seed=()=>Math.random()*2**32>>>0;
 function read(what){
@@ -184,15 +203,18 @@ function dress(id){
 }
 // Where the picked button would link (dashed ring) or light a path (filled ring).
 function hints(){
-  cells.forEach((c,i)=>{const n=look.reach[sel][i];c.classList.toggle('near',n===2);c.classList.toggle('joins',n>2);c.style.setProperty('--h',`var(--c${look.tray[sel]})`)});
+  cells.forEach((c,i)=>{const n=armed?0:look.reach[sel][i];c.classList.toggle('from',i===from);c.classList.toggle('near',n===2);c.classList.toggle('joins',n>2);c.style.setProperty('--h',`var(--c${look.tray[sel]})`)});
+  $('grid').classList.toggle('arming',!!armed);pows.forEach((p,k)=>{if(k)p.setAttribute('aria-pressed',armed===k)});
   picks.forEach((p,i)=>{p.classList.toggle('on',i===sel);p.setAttribute('aria-pressed',i===sel)});
 }
-function draw(fresh=-1){
-  const was=look;look=JSON.parse(read(LOOK));
+// A power-up waiting for its button. `armed` is which one, and `from` the first button of a switch.
+function arm(k=0){armed=k;from=-1;hints()}
+function draw(...fresh){
+  armed=0;from=-1;const was=look;look=JSON.parse(read(LOOK));
   const path={};look.lit.forEach(p=>p.cells.forEach(c=>path[c]=p));
   cells.forEach((c,i)=>{const v=look.cells[i],p=path[i];
     if(c.dataset.v!==String(v)){c.dataset.v=v;c.innerHTML=v?btn(v):''}
-    c.classList.toggle('new',i===fresh);c.classList.toggle('lit',!!p);
+    c.classList.toggle('new',fresh.includes(i));c.classList.toggle('lit',!!p);
     c.setAttribute('aria-label',`Row ${(i/SIDE|0)+1}, column ${i%SIDE+1}: ${v||'empty'}${p?`, in a lit count of ${p.cells.length} for ${p.points} points`:''}`)});
   const keys=new Set(look.lit.map(p=>p.cells.join()));
   $('sew').innerHTML=look.links.map(l=>link(l.from,l.to)).join('')+look.lit.map(p=>lit(p.cells,look.cells,!litKeys.has(p.cells.join()))).join('');
@@ -203,7 +225,9 @@ function draw(fresh=-1){
   picks.forEach((p,i)=>{const v=String(look.tray[i]);if(p.dataset.v!==v){p.dataset.v=v;p.innerHTML=btn(v)}p.setAttribute('aria-label','Button '+v)});
   [...$('tape').children].forEach((s,i)=>{s.className=i<look.top?(was&&i>=was.top?'joins':''):'off'});
   $('score').textContent=look.score;$('best').textContent=look.best;save('blood',read(SAVE));
-  $('undo').textContent=$('eu').textContent=`Undo (${look.undos})`;
+  $('eu').textContent=`Undo (${look.undos})`;$('undo').querySelector('b').textContent=look.undos;$('undo').setAttribute('aria-label',`Undo, ${look.undos} left`);
+  pows.forEach((p,k)=>{const n=look.powers[k];p.querySelector('b').textContent=n||'';p.classList.toggle('have',n>0);p.classList.toggle('next',k===look.next);p.style.setProperty('--t',look.toward/STEP*100);
+    p.setAttribute('aria-label',`${POWERS[k][0]}: ${POWERS[k][1]}. ${n} left`)});
   $('undo').disabled=$('eu').disabled=!look.can_undo;
   $('snd').textContent=mute?'Sound off':'Sound on';$('snd').setAttribute('aria-pressed',!mute);
   hints();
@@ -212,33 +236,57 @@ function draw(fresh=-1){
     $('ep').textContent=look.clears?`${look.clears} ${look.clears===1?'count':'counts'} cleared, the longest ${look.longest} buttons. Best: ${look.best}`:`Best: ${look.best}`;$('ea').focus()}
   return was;
 }
+const stuck=()=>look.lit.length?'Board full! Tap a lit count to clear it.':'Board full! A power-up can save you.';
 function place(slot,at){
   const v=look.tray[slot];
   if(!x.count_place(h,slot,at)){if(look.cells[at])shake(cells[at]);return}
   const before=Math.max(0,...look.lit.map(p=>p.cells.length));
   draw(at);note(v);
   const on=look.lit.find(p=>p.cells.includes(at));
-  say(look.full&&!look.over?'Board full! Tap a lit count to clear it.':on?(on.cells.length===3&&before<3?`Tap to clear for ${on.points}, or keep growing.`:`${on.cells.length} in order, worth ${on.points}.`):'');
+  say(look.full&&!look.over?stuck():on?(on.cells.length===3&&before<3?`Tap to clear for ${on.points}, or keep growing.`:`${on.cells.length} in order, worth ${on.points}.`):'');
+}
+// Flies buttons off the board, for a cleared path or a removed button.
+function fly(at,vals,more=''){
+  const box=document.createElement('div');
+  box.innerHTML=at.map((c,i)=>`<span class="cell" style="left:${c%SIDE*100/6}%;top:${(c/SIDE|0)*100/6}%;animation-delay:${i*65}ms">${btn(vals[c])}</span>`).join('')+more;
+  $('fx').append(box);setTimeout(()=>box.remove(),1300+at.length*65);
 }
 function tap(at){
   const path=look.lit.find(p=>p.cells.includes(at)), vals=look.cells, what=x.count_tap(h,at);
   if(what===SWITCHED){draw();note(vals[at]);say('Switched. Tap again to clear this one.')}
   else if(what===CLEARED){
     const was=draw(), n=path.cells.length;
-    const box=document.createElement('div');
-    box.innerHTML=path.cells.map((c,i)=>`<span class="cell" style="left:${c%SIDE*100/6}%;top:${(c/SIDE|0)*100/6}%;animation-delay:${i*65}ms">${btn(vals[c])}</span>`).join('')+`<span class="pop" style="${pos(path.cells[n>>1])}">+${path.points}</span>`;
-    $('fx').append(box);setTimeout(()=>box.remove(),1300+n*65);
+    fly(path.cells,vals,`<span class="pop" style="${pos(path.cells[n>>1])}">+${path.points}</span>`);
     path.cells.forEach((c,i)=>note(vals[c],i*.065,.3));
-    say(look.top>was.top?`${look.top} joins the count!`:n>=6?`What a count! ${n} buttons for ${path.points}.`:`${n} buttons for ${path.points}.`);
-  }else{shake(cells[at]);say(look.full?'Board full! Tap a lit count to clear it.':'It takes three in order to clear.')}
+    const won=pows.filter((p,k)=>look.powers[k]>was.powers[k]);
+    won.forEach(p=>{p.classList.remove('won');void p.offsetWidth;p.classList.add('won')});if(won.length)[5,7,9].forEach((v,i)=>note(v,.3+n*.065+i*.09,.3));
+    say(won.length?`+${path.points}, and you earned ${won.length>1?won.length+' power-ups':POWERS[pows.indexOf(won[0])][0]}!`:look.top>was.top?`${look.top} joins the count!`:n>=6?`What a count! ${n} buttons for ${path.points}.`:`${n} buttons for ${path.points}.`);
+  }else{shake(cells[at]);say(look.full?stuck():'It takes three in order to clear.')}
 }
-const act=at=>look.cells[at]?tap(at):place(sel,at);
+function usePower(k){
+  if(!look.powers[k]){const at=(Math.floor(look.score/STEP)+1+(k-look.next+3)%3)*STEP;shake(pows[k]);arm();say(`${POWERS[k][1]}. Next at ${at}.`);return}
+  if(k===FRESH){x.count_power(h,k,0,0);draw();picks.forEach((p,i)=>{p.classList.remove('new');void p.offsetWidth;p.classList.add('new');note(look.tray[i],i*.07)});say('Three new buttons.');return}
+  if(armed===k){arm();say('');return}
+  if(!look.cells.some(Boolean)){shake(pows[k]);say('The board is empty.');return}
+  arm(k);say(k===SNIP?'Tap the button to remove.':'Tap the button to move.');
+}
+function aim(at){
+  const k=armed,vals=look.cells;
+  if(k!==SNIP&&from<0){if(!vals[at]){shake(cells[at]);return}from=at;hints();note(vals[at]);say('Now tap where it goes.');return}
+  if(at===from){arm(k);say('Tap the button to move.');return}
+  const a=k===SNIP?at:from;
+  if(!x.count_power(h,k,a,at)){shake(cells[at]);say(vals[at]?'Those two are the same.':'Tap a button, not an empty spot.');return}
+  if(k===SNIP){draw();fly([at],vals);note(vals[at]);say('Removed.')}
+  else{draw(a,at);note(vals[a]);if(vals[at])note(vals[at],.08);say(vals[at]?'Switched places.':'Moved.')}
+  if(look.full&&!look.over)say(stuck());
+}
+const act=at=>armed?aim(at):look.cells[at]?tap(at):place(sel,at);
 function undo(){if(x.count_undo(h)){draw();say('Took that back.')}}
 function restart(){x.count_restart(h,seed());sel=0;draw();say(HINT)}
 function calm(){clearTimeout(sure);sure=0;$('again').textContent='New game'}
 function bind(){
   cells.forEach((c,i)=>{c.onclick=()=>act(i);c.onkeydown=e=>{const to={ArrowLeft:i%SIDE?i-1:i,ArrowRight:(i+1)%SIDE?i+1:i,ArrowUp:i-SIDE,ArrowDown:i+SIDE}[e.key];if(to!==undefined){e.preventDefault();cells[to]?.focus()}}});
-  const pick=i=>{sel=i;hints()};
+  const pick=i=>{sel=i;armed?(arm(),say('')):hints()};
   picks.forEach((p,i)=>{p.onclick=()=>pick(i);p.onpointerdown=e=>{if(!drag&&e.button===0){pick(i);drag={i,id:e.pointerId,x:e.clientX,y:e.clientY,up:e.pointerType==='touch'?52:0}}}});
   // A dragged button floats above the finger, and lands where the button is, not the finger.
   const under=e=>cells.indexOf(document.elementFromPoint(e.clientX,e.clientY-drag.up)?.closest('#grid .cell'));
@@ -252,9 +300,10 @@ function bind(){
   });
   addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;const {g,i}=drag,u=g?under(e):-1;stop();if(u>=0)place(i,u)});
   addEventListener('pointercancel',stop);
-  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||look.over||document.querySelector('.sheet[open]'))return;const k=e.key.toLowerCase();if(k>='1'&&k<='3')pick(k-1);else if(k==='u')undo()});
+  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||look.over||document.querySelector('.sheet[open]'))return;const k=e.key.toLowerCase();if(k>='1'&&k<='3')pick(k-1);else if(k==='u')undo();else if(k==='escape'&&armed){arm();say('')}});
   $('undo').onclick=$('eu').onclick=undo;$('ea').onclick=restart;
-  $('again').onclick=()=>{if(sure||!look.cells.some(Boolean)){calm();restart()}else{$('again').textContent='Start over?';sure=setTimeout(calm,3000)}};
+  pows.forEach((p,k)=>p.onclick=()=>usePower(k));
+  $('again').onclick=()=>{if(sure||!look.cells.some(Boolean)){calm();restart();$('settings').close()}else{$('again').textContent='Start over?';sure=setTimeout(calm,3000)}};
   for(const [by,sheet,done] of [['gear','settings','done'],['ask','help','got']]){const d=$(sheet);$(by).onclick=()=>d.showModal();$(done).onclick=()=>d.close();
     d.onclick=e=>{const r=d.getBoundingClientRect();if(e.target===d&&(e.clientY<r.top||e.clientX<r.left||e.clientX>r.right||e.clientY>r.bottom))d.close()}}
   $('help').onclose=()=>save('helped',true);

@@ -10,6 +10,9 @@ A cozy number puzzle: place numbered buttons so neighbors count up, then tap a l
 - `web/index.html` draws the game and handles input, sound and settings. The game always fills the screen and never scrolls: the board takes whatever space the rest leaves. How to play is a sheet behind the ? button, and opens by itself on a first visit. Saves use localStorage keys starting `count-`, from the game's first name; keep them, or people lose their games.
 - `web/themes.css` and `web/themes.js` are the five themes. To add one, give it a class in the first and a line in `THEMES` in the second.
 - `build.mjs` compiles the game into `dist/index.html`. After changing only `web/`, run `node build.mjs --page`, which needs no WebAssembly compiler.
+- On the website only, `web/sw.js` keeps a copy of the whole game so it opens offline, and `web/offline.js` shows a small message when a new version is ready. The build gives each version its own name from its contents. Service workers need `https` or `localhost`.
+- Every 300 points earns a power-up: new buttons, remove, then switch, and around again. Change `STEP` in `game/game.blood` and `web/index.html` together.
+- The website serves its own fonts from `site/fonts/`. They're under the Open Font License, in `LICENSES.txt` there.
 - `sim.mjs` plays the built game with bots.
 - `site/` has the website's icons, manifest and link preview. The build copies it into `public/` with the page.
 

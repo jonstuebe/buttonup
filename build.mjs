@@ -4,6 +4,7 @@
 // named by BLOOD_CC and BLOOD_WASM_LD.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 const root = import.meta.dirname, out = `${root}/dist`;
 fs.mkdirSync(out, { recursive: true });
 if (!process.argv.includes('--page')) execFileSync('mise', ['exec', '--', 'blood', 'build', 'count', '--opt', 's', '--target', 'wasm32-unknown-unknown', '--emit', 'cdylib', '-o', `${out}/count.wasm`],
@@ -20,13 +21,16 @@ for (const [mark, text] of [
 	page = page.replace(mark, () => text);
 }
 fs.writeFileSync(`${out}/index.html`, page);
-// The website is the same page with its own description, icons and link preview, beside the files in site/.
+// The website is the same page with its own description, icons, link preview and fonts, beside the files in
+// site/. A service worker keeps a copy of it all for playing offline.
 const meta = /<meta name="claude:search"[^>]*>/, url = 'https://buttonup.jonstuebe.com/';
 const about = 'A cozy number puzzle. Place numbered buttons so neighbors count up, then clear the longest path you dare to grow. Five themes, free to play.';
 if (!meta.test(page)) throw new Error('web/index.html has lost its claude:search tag');
 fs.rmSync(`${root}/public`, { recursive: true, force: true });
 fs.cpSync(`${root}/site`, `${root}/public`, { recursive: true });
-fs.writeFileSync(`${root}/public/index.html`, page.replace(meta, () => `<meta name="description" content="${about}">
+const google = /<link rel="stylesheet" href="https:\/\/fonts\.googleapis[^>]*>/;
+if (!google.test(page)) throw new Error('web/index.html has lost its fonts link');
+const site = page.replace(google, () => `<style>\n${web('fonts.css')}</style>`).replace('</body>', () => `<script>\n${web('offline.js')}</script></body>`).replace(meta, () => `<meta name="description" content="${about}">
 <link rel="canonical" href="${url}">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -37,5 +41,12 @@ fs.writeFileSync(`${root}/public/index.html`, page.replace(meta, () => `<meta na
 <meta property="og:type" content="website">
 <meta property="og:url" content="${url}">
 <meta property="og:image" content="${url}preview.png">
-<meta name="twitter:card" content="summary_large_image">`));
+<meta name="twitter:card" content="summary_large_image">`);
+fs.writeFileSync(`${root}/public/index.html`, site);
+// The link preview and the licenses aren't part of playing. Any change to the rest makes a new version.
+const files = fs.readdirSync(`${root}/public`, { recursive: true, withFileTypes: true }).filter(f => f.isFile() && !/^preview|\.txt$/.test(f.name))
+	.map(f => `${f.parentPath}/${f.name}`.slice(`${root}/public`.length)).sort();
+const hash = createHash('sha256').update(web('sw.js'));
+for (const f of files) hash.update(f).update(fs.readFileSync(`${root}/public${f}`));
+fs.writeFileSync(`${root}/public/sw.js`, web('sw.js').replace('__VERSION__', hash.digest('hex').slice(0, 12)).replace('["__FILES__"]', JSON.stringify(files.map(f => f === '/index.html' ? '/' : f))));
 console.log(`dist/ and public/, with ${Math.round(wasm.length / 1024)} KB of WebAssembly`);

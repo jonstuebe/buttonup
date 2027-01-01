@@ -32,6 +32,13 @@ pub struct Session {
     }
 }
 
+/// 1 if the power-up was used. `a` and `b` are the cells it's for, where it needs them.
+@export("count_power") pub fn count_power(h: u64, which: u32, a: u32, b: u32) -> u32 {
+    std.hot.with_box_mut<Session, u32>(h) { mut s: Session =>
+        if s.game.power(which.to_u64(), a.to_u64(), b.to_u64()) { 1 } else { 0 }
+    }
+}
+
 @export("count_undo") pub fn count_undo(h: u64) -> u32 {
     std.hot.with_box_mut<Session, u32>(h) { mut s: Session => if s.game.undo() { 1 } else { 0 } }
 }

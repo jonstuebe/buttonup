@@ -13,6 +13,12 @@ pub const TOP: u64 = 9
 pub const FIRST_TOP: u64 = 6
 /// Clears needed before 7, 8 and 9 join the count.
 priv const JOINS: [u64; 3] = [5, 12, 22]
+/// The power-ups, in the order they're earned: one every `STEP` points, then around again.
+pub const FRESH: u64 = 0
+pub const SNIP: u64 = 1
+pub const SWITCH: u64 = 2
+pub const POWERS: u64 = 3
+pub const STEP: u64 = 300
 
 /// A numbered tile. A `value` of 0 is an empty cell.
 @derive(Copy, Eq, Show, std.Json)
@@ -35,6 +41,8 @@ pub struct Table {
     pub longest: u64
     /// The branch the player asked for where paths fork, or `CELLS` for none.
     pub via: u64
+    /// How many of each power-up have been used. Saves from before power-ups don't have it.
+    pub used: Vec<u64> = Vec.filled<u64>(POWERS, 0)
 }
 
 /// A lit path, from its lowest number to its highest.
@@ -86,6 +94,11 @@ pub struct Look {
     pub can_undo: bool
     pub full: bool
     pub over: bool
+    /// How many of each power-up are left to use.
+    pub powers: Vec<u64>
+    /// The power-up that comes next, and how many of its `STEP` points are in.
+    pub next: u64
+    pub toward: u64
 }
 
 @derive(Copy)
@@ -115,6 +128,7 @@ pub fn deal(seed: u64) -> Table {
         clears: 0
         longest: 0
         via: CELLS
+        used: Vec.filled<u64>(POWERS, 0)
     }
     for _ in 0..TRAY {
         let tile = draw(mut t)
@@ -255,8 +269,39 @@ pub fn full(t: Table) -> bool {
     true
 }
 
-/// A full board still has a move while a path is lit.
-pub fn over(t: Table) -> bool { full(t) && lit(t).is_empty() }
+/// A full board still has a move while a path is lit, or a power-up can change the board.
+pub fn over(t: Table) -> bool { full(t) && lit(t).is_empty() && left(t, SNIP) == 0 && left(t, SWITCH) == 0 }
+
+/// How many of a power-up the score has earned and the player hasn't used.
+pub fn left(t: Table, power: u64) -> u64 {
+    let earned = (t.score / STEP + POWERS - 1 - power) / POWERS
+    if earned > t.used[power] { earned - t.used[power] } else { 0 }
+}
+
+/// Uses a power-up. Returns whether that was allowed; if not, nothing is spent.
+/// `FRESH` deals a new tray. `SNIP` takes the tile at `a` off the board, for no points.
+/// `SWITCH` swaps the tile at `a` with the tile or empty cell at `b`.
+pub fn power(mut t: Table, which: u64, a: u64, b: u64) -> bool {
+    if which >= POWERS || left(t, which) == 0 { return false }
+    if which == FRESH {
+        for slot in 0..TRAY {
+            let tile = draw(mut t)
+            t.tray[slot] = tile
+        }
+    } else {
+        if a >= CELLS || t.cells[a].value == 0 { return false }
+        let other = NO_TILE
+        if which == SWITCH {
+            if b >= CELLS || t.cells[b].value == t.cells[a].value { return false }
+            other = t.cells[b]
+            t.cells[b] = t.cells[a]
+        }
+        t.cells[a] = other
+        t.via = CELLS
+    }
+    t.used[which] += 1
+    true
+}
 
 /// Puts tray tile `slot` into an empty cell and deals a new one in its place. Returns whether that was allowed.
 pub fn place(mut t: Table, slot: u64, at: u64) -> bool {
@@ -313,6 +358,13 @@ pub fn Game.place(mut g: Game, slot: u64, at: u64) -> bool {
     true
 }
 
+pub fn Game.power(mut g: Game, which: u64, a: u64, b: u64) -> bool {
+    let before = g.table.clone()
+    if !power(mut g.table, which, a, b) { return false }
+    remember(mut g, move before)
+    true
+}
+
 /// Switching branches costs nothing and isn't a step to undo.
 pub fn Game.tap(mut g: Game, at: u64) -> Tap {
     let before = g.table.clone()
@@ -340,11 +392,13 @@ pub fn Game.look(g: Game) -> Look {
         reaches.push(reach(g.table, l, tile.value))
     }
     let paths = lit(g.table)
+    let powers: Vec<u64> = []
+    for p in 0..POWERS { powers.push(left(g.table, p)) }
     Look {
         cells: move cells
         tray: move tray
         links: loose_links(g.table, paths)
-        over: full(g.table) && paths.is_empty()
+        over: over(g.table)
         lit: move paths
         reach: move reaches
         score: g.table.score
@@ -356,12 +410,15 @@ pub fn Game.look(g: Game) -> Look {
         undos: g.undos
         can_undo: g.undos > 0 && !g.past.is_empty()
         full: full(g.table)
+        powers: move powers
+        next: g.table.score / STEP % POWERS
+        toward: g.table.score % STEP
     }
 }
 
 /// Whether a loaded table has the shape the rules rely on.
 priv fn sound(t: Table) -> bool {
-    if t.cells.len() != CELLS || t.tray.len() != TRAY || t.seed >= 2147483648 || t.via > CELLS { return false }
+    if t.cells.len() != CELLS || t.tray.len() != TRAY || t.seed >= 2147483648 || t.via > CELLS || t.used.len() != POWERS { return false }
     for c in t.cells { if c.value > TOP { return false } }
     for tile in t.tray { if tile.value == 0 || tile.value > TOP { return false } }
     true
